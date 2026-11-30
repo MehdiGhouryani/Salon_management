@@ -109,6 +109,10 @@ Map حافظه‌ای فقط fallback محیط توسعه/آزمون بدون د
 
 مسیر `GET /api/admin/operations/metrics` پشت RBAC نقش `super_admin` قرار دارد و فقط مقادیر عمومی runtime را برمی‌گرداند: uptime فرایند و سیستم، نسخه Node، RSS/Heap، حافظه کل/آزاد، load average و وضعیت/latency دیتابیس. پاسخ با `Cache-Control: no-store` ارسال می‌شود؛ secret، hostname، خطای داخلی دیتابیس یا داده‌های کاربران برگردانده نمی‌شود. درصد CPU یا آمار Redis/WebSocket/صف و log stream در این endpoint وجود ندارد.
 
+### نمای کلی پنل مدیریت
+
+OverviewView در Production از /api/admin/stats برای شمار سالن‌ها، فعال/منتظر و کل نوبت‌ها و از /api/admin/salons برای ردیف‌های واقعی سالن استفاده می‌کند. تأیید سالن از mutation ممیزی‌شدهٔ سرور انجام می‌شود. درآمد کل شبکه، تعداد تجمیعی متخصصان، آمار تحویل/تلاش مجدد پیامک و شمار تیکت‌ها هنوز endpoint تجمیعی معتبر ندارند؛ در Production به‌جای استفاده از Demo Context با «گزارش متصل نیست» نمایش داده می‌شوند. نمودارهای سری زمانی فقط در Demo قابل مشاهده‌اند.
+
 ## ۹. تفکیک routeهای پنل سالن
 
 فایل salon.ts مسئول profile، dashboard، appointments، services، staff، working-hours و exceptions است. دو router فرزند در همان namespace و با mergeParams نگهداری می‌شوند:

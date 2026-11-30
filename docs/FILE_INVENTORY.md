@@ -71,6 +71,7 @@
 | File | Purpose | Roadmap Role |
 | :--- | :--- | :--- |
 | `src/components/views/OverviewView.tsx` | Platform KPIs, system health indicators, quick action cards | Live platform statistics from /api/admin/stats; sample series are Demo-only |
+| `src/components/views/BusinessesViewModals.tsx` | Add-salon form and plan-change modal rendering | Controlled by BusinessesView; API/data mutations remain in the parent view |
 | `src/components/views/BusinessesView.tsx` | Salons management table, approval/suspension workflows | Server-backed /api/admin/salons with audited status changes |
 | `src/components/views/UsersView.tsx` | User list, role management, 2FA toggle | Server-backed /api/admin/users with audited role/status changes |
 | `src/components/views/SubscriptionsView.tsx` | Plan tiers, pricing, B2B payment history | Reads /api/admin/subscriptions/overview and payment ledger data |
