@@ -195,6 +195,20 @@ export const staffRepository = {
     return counts;
   },
 
+  /** Count active specialists across all salons for platform-level KPIs. */
+  async countActiveAll(client?: PoolClient): Promise<number> {
+    if (!isDatabaseConfigured()) {
+      return Array.from(inMemoryStaff.values()).filter((member) => member.is_active).length;
+    }
+
+    const result = await query<{ count: string }>(
+      'SELECT COUNT(*)::text AS count FROM staff WHERE is_active = TRUE',
+      [],
+      client
+    );
+    return Number.parseInt(result.rows[0]?.count || '0', 10) || 0;
+  },
+
   async create(dto: CreateStaffDto, client?: PoolClient): Promise<DbStaff> {
     if (!isDatabaseConfigured()) {
       const created: DbStaff = {

@@ -170,6 +170,8 @@ describe('Admin API security & RBAC over HTTP (integration)', () => {
     expect(typeof data.platform.totalSalons === 'number').toBe(true);
     expect(typeof data.platform.activeSalons === 'number').toBe(true);
     expect(typeof data.platform.totalUsers === 'number').toBe(true);
+    expect(typeof data.platform.monthlyRevenue === 'number').toBe(true);
+    expect(typeof data.platform.activeStaffCount === 'number').toBe(true);
   });
 
   it('exposes real runtime metrics only to an authenticated super admin', async () => {

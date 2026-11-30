@@ -98,10 +98,10 @@ export const OverviewView: React.FC = () => {
     : platform?.totalAppointments ?? null;
   const totalMonthlyRevenue = isDemoMode
     ? salons.reduce((acc, salon) => acc + salon.monthlyRevenue, 0)
-    : null;
+    : platform?.monthlyRevenue ?? null;
   const totalStaff = isDemoMode
     ? salons.reduce((acc, salon) => acc + salon.activeStaffCount, 0)
-    : null;
+    : platform?.activeStaffCount ?? null;
 
   const deliveredMessages = isDemoMode ? messages.filter((message) => message.status === 'delivered').length : null;
   const failedMessages = isDemoMode ? messages.filter((message) => message.status === 'failed' || message.status === 'retrying').length : null;
@@ -262,7 +262,7 @@ export const OverviewView: React.FC = () => {
               <dd className="mt-1 text-2xl font-semibold text-text-main tabular-nums whitespace-nowrap">
                 {totalMonthlyRevenue === null ? '—' : formatCurrency(totalMonthlyRevenue, 'toman')}
               </dd>
-              {!isDemoMode && <dd className="mt-1 text-xs text-text-muted">گزارش تجمیعی درآمد کل شبکه هنوز API ندارد.</dd>}
+              {!isDemoMode && <dd className="mt-1 text-xs text-text-muted">گزارش درآمد ماه جاری بر اساس رزروهای تأیید/تکمیل‌شده و تاریخ تهران.</dd>}
             </div>
             <div className="px-5 py-4">
               <dt className="text-xs text-text-muted">نوبت‌های رزرو شده</dt>
@@ -270,7 +270,7 @@ export const OverviewView: React.FC = () => {
                 {totalAppointments === null ? '—' : formatNumber(totalAppointments)}
               </dd>
               <dd className="mt-1 text-xs text-text-muted tabular-nums">
-                {totalStaff === null ? 'گزارش تجمیعی پرسنل هنوز API ندارد.' : `${toPersianDigits(totalStaff)} متخصص فعال`}
+                {totalStaff === null ? 'تعداد متخصصان فعال در تمام سالن‌ها.' : `${toPersianDigits(totalStaff)} متخصص فعال`}
               </dd>
             </div>
             {isDemoMode ? (

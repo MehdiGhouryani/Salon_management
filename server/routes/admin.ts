@@ -35,13 +35,25 @@ adminRouter.use(requirePlatformRole('super_admin'));
  */
 adminRouter.get('/stats', async (_req: Request, res: Response) => {
   try {
-    const salonsCount = await salonRepository.count();
-    const activeSalonsCount = await salonRepository.count({ status: 'active' });
-    const pendingSalonsCount = await salonRepository.count({ status: 'pending' });
-    const suspendedSalonsCount = await salonRepository.count({ status: 'suspended' });
-
-    const totalUsersCount = await userRepository.count();
-    const totalAppointmentsCount = await appointmentRepository.countAll();
+    const [
+      salonsCount,
+      activeSalonsCount,
+      pendingSalonsCount,
+      suspendedSalonsCount,
+      totalUsersCount,
+      totalAppointmentsCount,
+      monthlyRevenue,
+      activeStaffCount,
+    ] = await Promise.all([
+      salonRepository.count(),
+      salonRepository.count({ status: 'active' }),
+      salonRepository.count({ status: 'pending' }),
+      salonRepository.count({ status: 'suspended' }),
+      userRepository.count(),
+      appointmentRepository.countAll(),
+      appointmentRepository.getPlatformMonthlyRevenue(),
+      staffRepository.countActiveAll(),
+    ]);
 
     res.status(200).json({
       success: true,
@@ -52,6 +64,8 @@ adminRouter.get('/stats', async (_req: Request, res: Response) => {
         suspendedSalons: suspendedSalonsCount,
         totalUsers: totalUsersCount,
         totalAppointments: totalAppointmentsCount,
+        monthlyRevenue,
+        activeStaffCount,
       },
     });
   } catch (err: any) {

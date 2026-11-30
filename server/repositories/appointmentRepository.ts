@@ -726,6 +726,40 @@ export const appointmentRepository = {
     return aggregates;
   },
 
+  /** Total confirmed/completed revenue for the current Tehran calendar month. */
+  async getPlatformMonthlyRevenue(client?: PoolClient): Promise<number> {
+    const monthStart = tehranMonthStart();
+    const monthEnd = tehranMonthEnd(monthStart);
+
+    if (!isDatabaseConfigured()) {
+      let total = 0;
+      for (const appt of inMemoryAppointments.values()) {
+        if (appt.status !== 'confirmed' && appt.status !== 'completed') continue;
+        const canonicalDate = appt.booking_date_greg || parseBookingDateInput(appt.booking_date)?.canonical;
+        if (canonicalDate && canonicalDate >= monthStart && canonicalDate <= monthEnd) {
+          total += Number(appt.price) || 0;
+        }
+      }
+      return total;
+    }
+
+    const result = await query<{ monthly_revenue: string }>(
+      `WITH bounds AS (
+         SELECT date_trunc('month', now() AT TIME ZONE 'Asia/Tehran')::date AS month_start,
+                (date_trunc('month', now() AT TIME ZONE 'Asia/Tehran') + interval '1 month - 1 day')::date AS month_end
+       )
+       SELECT COALESCE(SUM(a.price) FILTER (
+         WHERE a.status IN ('confirmed', 'completed')
+           AND a.booking_date_greg IS NOT NULL
+           AND a.booking_date_greg BETWEEN bounds.month_start AND bounds.month_end
+       ), 0)::text AS monthly_revenue
+       FROM appointments a CROSS JOIN bounds`,
+      [],
+      client
+    );
+    return Number(result.rows[0]?.monthly_revenue || 0) || 0;
+  },
+
   /**
    * Testing helper: clears in-memory appointments
    */

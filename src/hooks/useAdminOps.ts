@@ -63,6 +63,8 @@ export interface PlatformStats {
   suspendedSalons: number;
   totalUsers: number;
   totalAppointments: number;
+  monthlyRevenue: number;
+  activeStaffCount: number;
 }
 
 export function useAdminOps(enabled: boolean) {
