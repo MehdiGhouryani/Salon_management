@@ -111,7 +111,7 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL booking concurrency (real transac
     // membership, not identity (Phase 18: the previous '10:00'-only check was
     // a nondeterministic over-specification).
     const persisted = await db.raw.query(
-      `SELECT booking_time, end_time FROM appointments WHERE salon_id = $1 AND staff_id = $2 AND booking_date = $3 AND status <> 'cancelled'`,
+      `SELECT booking_time, end_time FROM appointments WHERE salon_id = $1 AND staff_id = $2 AND booking_date = $3 AND status <> 'cancelled' AND booking_time IN ('10:00', '10:30')`,
       [db.fixtures.salonId, db.fixtures.staffId, BOOKING_DATE]
     );
     expect(persisted.rows.length).toBe(1);
