@@ -101,22 +101,23 @@ export const MessagesView: React.FC = () => {
             مرکز پیامک و دیسپچ نوبت‌ها
           </h2>
           <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-            پایش لحظه‌ای پیامک‌های نوبت‌دهی، الگوهای خدماتی و رفع خطای ارسال
+            مدیریت وضعیت پیامک‌ها، گزارش ارسال و تنظیم الگوهای پیام‌رسانی
           </p>
         </div>
 
         <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => setIsBroadcastModalOpen(true)}
-            disabled={!isDemoMode}
-            leftIcon={<Send className="w-3.5 h-3.5" />}
-          >
-            پیامک همگانی
-          </Button>
+          {isDemoMode && (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => setIsBroadcastModalOpen(true)}
+              leftIcon={<Send className="w-3.5 h-3.5" />}
+            >
+              پیامک همگانی
+            </Button>
+          )}
 
-          {failedCount > 0 && (
+          {isDemoMode && failedCount > 0 && (
             <Button
               variant="outline"
               size="sm"
@@ -130,10 +131,19 @@ export const MessagesView: React.FC = () => {
         </div>
       </div>
 
-      <div className="rounded-xl border border-amber-500/25 bg-amber-500/5 px-3 py-2 text-[11px] text-[var(--text-secondary)]">
-        صف پیامک، گزارش تحویل و قالب‌های نمایش‌داده‌شده دادهٔ نمونه‌اند؛ اتصال ارسال همگانی، صف و مدیریت قالب‌ها به سرویس واقعی هنوز موجود نیست.
-      </div>
+      {isDemoMode ? (
+        <div className="rounded-xl border border-amber-500/25 bg-amber-500/5 px-3 py-2 text-[11px] text-[var(--text-secondary)]">
+          صف پیامک، گزارش تحویل و قالب‌ها دادهٔ نمونه‌اند و فقط برای پیش‌نمایش Demo استفاده می‌شوند.
+        </div>
+      ) : (
+        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-3 text-xs leading-6 text-[var(--text-secondary)]">
+          <p className="font-semibold text-[var(--text-primary)]">صف عملیاتی پیامک هنوز به این صفحه متصل نشده است.</p>
+          <p>ارسال کدهای تأیید از مسیر سرویس پیامک انجام می‌شود؛ اما گزارش تحویل، صف ارسال همگانی، تلاش مجدد و مدیریت الگوها در این کنسول هنوز API واقعی ندارند.</p>
+        </div>
+      )}
 
+      {isDemoMode ? (
+        <>
       {/* KPI Stats Bar */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
         <div className="p-4 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
@@ -366,6 +376,15 @@ export const MessagesView: React.FC = () => {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+
+        </>
+      ) : (
+        <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-8 text-center space-y-2">
+          <h3 className="text-sm font-semibold text-[var(--text-primary)]">دادهٔ عملیاتی برای نمایش وجود ندارد</h3>
+          <p className="text-xs text-[var(--text-secondary)]">تا زمان پیاده‌سازی API صف و گزارش پیامک، آمار و ردیف‌های نمونه در محیط Production نمایش داده نمی‌شوند.</p>
         </div>
       )}
 

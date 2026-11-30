@@ -233,7 +233,7 @@ export const SecurityView: React.FC = () => {
 
         <div className="flex items-center gap-2 px-3 py-1.5 bg-[var(--status-success-bg)] border border-[var(--status-success-border)] rounded-xl text-xs text-[var(--status-success)] font-semibold">
           <ShieldCheck className="w-4 h-4 text-[var(--status-success)]" />
-          <span className="text-emerald-800 dark:text-emerald-300">امنیت هسته: فعال و پایدار</span>
+          <span className="text-emerald-800 dark:text-emerald-300">کنترل‌های احراز هویت سمت‌سرور</span>
         </div>
       </div>
 
@@ -289,11 +289,7 @@ activeSubTab === 'audit'
         </button>
       </div>
 
-      {!isDemoMode && activeSubTab !== 'audit' && (
-        <div className="rounded-xl border border-amber-500/25 bg-amber-500/5 px-3 py-2 text-[11px] text-[var(--text-secondary)]">
-          نشست‌های نمایش‌داده‌شده و فهرست IP مسدود نمونه هستند؛ API مدیریتی برای مشاهده/ابطال سراسری نشست‌ها و مدیریت فایروال هنوز وجود ندارد. فقط لاگ‌های ممیزی این صفحه از سرور دریافت می‌شوند.
-        </div>
-      )}
+
 
       {/* Tab 1: Audit Logs */}
       {activeSubTab === 'audit' && (
@@ -464,7 +460,7 @@ activeSubTab === 'audit'
                 variant="danger"
                 size="sm"
                 onClick={revokeOtherSessions}
-                disabled={!isDemoMode}
+                disabled={sessionsLoading}
               >
                 خروج از تمام نشست‌های دیگر
               </Button>
@@ -512,7 +508,7 @@ activeSubTab === 'audit'
                     variant="ghost"
                     size="xs"
                     onClick={() => void revokeSession(sess)}
-                    disabled={!isDemoMode}
+                    disabled={sessionsLoading}
                     title="پایان دادن به این نشست"
                     className="text-[var(--status-error)] hover:bg-[var(--status-error-bg)]"
                   >
@@ -527,7 +523,8 @@ activeSubTab === 'audit'
 
       {/* Tab 3: Firewall */}
       {activeSubTab === 'firewall' && (
-        <div className="space-y-4">
+        isDemoMode ? (
+                  <div className="space-y-4">
           <div className="p-5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
             <h3 className="text-sm font-bold text-[var(--text-primary)] mb-1">
               افزودن IP به لیست سیاه فایروال
@@ -587,6 +584,12 @@ activeSubTab === 'audit'
             )}
           </div>
         </div>
+        ) : (
+          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-8 text-center space-y-2">
+            <h3 className="text-sm font-semibold text-[var(--text-primary)]">مدیریت فایروال هنوز پیاده‌سازی نشده است</h3>
+            <p className="text-xs leading-6 text-[var(--text-secondary)]">این بخش در حال حاضر API مسدودسازی IP ندارد؛ هیچ IP از این صفحه ثبت یا مسدود نمی‌شود. فهرست نمونهٔ حالت Demo در محیط Production نمایش داده نمی‌شود.</p>
+          </div>
+        )
       )}
 
       {/* Log Details Modal */}
