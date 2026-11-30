@@ -82,9 +82,11 @@ export function useBookingFlow(
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  // Availability comes from the server. If it cannot be reached we say so; we never invent free hours.
+  // Load real availability only after the customer enters the time-selection step.
+  // This avoids prefetching while the customer is still choosing a service and
+  // gives the UI a single, predictable loading boundary for the slot picker.
   useEffect(() => {
-    if (!service) return;
+    if (!service || step !== 2) return;
     let alive = true;
     setSlotsLoading(true);
     setSlotsFailed(false);
@@ -115,7 +117,7 @@ export function useBookingFlow(
     return () => {
       alive = false;
     };
-  }, [salon.id, service, staff, day, reloadKey]);
+  }, [salon.id, service, staff, day, reloadKey, step]);
 
   useEffect(() => {
     if (resendIn <= 0) return;

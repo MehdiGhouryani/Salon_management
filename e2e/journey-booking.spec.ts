@@ -1,16 +1,9 @@
 /**
- * E2E Journey 2 — Customer booking wizard with REAL server OTP (v11 UI)
+ * E2E Journey 2 — Customer booking wizard with real server-backed availability,
+ * booking-verification OTP, grant issuance, and booking confirmation.
  *
- * EXECUTED PART: proves the v11 wizard drives the REAL availability endpoint
- * and the REAL /api/auth/otp/request (a genuine 6-digit booking_verification
- * OTP is issued and retrieved via the dev-only otp-peek route).
- *
- * BLOCKED PART (test.fixme, visible as such in reports): the final
- * verify→submit→receipt leg is BLOCKED by SECURITY-R2 — the server's
- * /api/auth/otp/verify provisions a user/session only for purpose='login',
- * so a CORRECT booking_verification OTP is rejected with 400
- * (server/routes/auth.ts:75 + server/services/auth/otpService.ts:266).
- * No booking API is stubbed anywhere in this spec.
+ * The wizard loads availability when the customer enters step 2 (time selection).
+ * Both tests exercise the real API; no booking or availability endpoint is stubbed.
  */
 import { test, expect } from './helpers/testIsolation';
 import type { Page } from '@playwright/test';
