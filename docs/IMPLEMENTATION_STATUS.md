@@ -10,8 +10,9 @@
 وضعیت روز یا گواهی انتشار Production تفسیر شوند.
 
 - **شاخه:** main؛ تغییرات مسیر فعلی مستقیماً روی همین شاخه ثبت می‌شوند.
+- **آخرین تغییر عملکردی رزرو:** `c31e5bf` — lookup صلاحیت متخصصان برای خدمت از N+1 query به یک query گروهی تبدیل شد؛ در تراکنش رزرو `PoolClient` حفظ و ترتیب roster حفظ می‌شود. مسیر availability نیز از همین helper استفاده می‌کند. یک تست واحد و دو تست PostgreSQL اضافه شده‌اند.
 - **آخرین refactor کد/UI:** `d5ec13c` — نمایش کارت/جدول سالن در `BusinessesViewResults.tsx` قرار گرفت و `BusinessesView.tsx` از ۸۴۰ به ۵۸۶ خط رسید؛ جزئیات سالن و modalها نیز در child componentهای مستقل هستند. `UsersView.tsx` با انتقال پنجره‌های عملیات و تغییر نقش از ۶۶۶ به ۵۹۳ خط رسید. state و API actionها در viewهای والد باقی مانده‌اند؛ یادداشت نظارتی و تغییر پلن در Production همچنان غیرفعال‌اند.
-- **CI:** [Run 46496308125](https://github.com/MehdiGhouryani/Salon_management/actions/runs/46496308125) — هر پنج job موفق: typecheck/unit، build/audit، HTTP integration، PostgreSQL و Browser E2E؛ اجرای مرورگر ۱۸ تست موفق داشت. تست‌های OTP رابط کاربری پیش از خواندن کد mock، پاسخ واقعی endpoint ارسال را انتظار می‌کشند.
+- **CI:** [Run 46500755020](https://github.com/MehdiGhouryani/Salon_management/actions/runs/46500755020) — هر پنج job موفق: typecheck/unit، build/audit، HTTP integration، PostgreSQL و Browser E2E؛ اجرای مرورگر ۱۸ تست موفق داشت. دو تست DB جدید lookup گروهی و رزرو بدون انتخاب متخصص را پوشش می‌دهند. تست‌های OTP رابط کاربری نیز پیش از خواندن کد mock، پاسخ واقعی endpoint ارسال را انتظار می‌کشند.
 - **Backend route organization:** `admin.ts` اکنون ۲۱۵ خط است و endpointهای سالن، کاربران، پشتیبانی و تنظیمات اتصال در child routerهای مستقل قرار دارند. `salon.ts` اکنون ۲۶۳ خط است؛ نوبت‌ها، مشتریان، خدمات، پرسنل و زمان‌بندی در پنج child router با `mergeParams` جدا شده‌اند. CSRF و tenant membership همچنان در router والد اعمال می‌شوند.
 - **دیتابیس:** PostgreSQL 16؛ migrations 001 تا 011.
 - **قابلیت‌های server-backed:** احراز هویت و نشست، RBAC/tenant isolation، ویترین و رزرو، عملیات اصلی سالن، مدیریت سالن و کاربر، ممیزی، تیکت پشتیبانی، تنظیمات اتصال و منطق پرداخت اشتراک.
