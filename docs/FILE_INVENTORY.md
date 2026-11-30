@@ -70,7 +70,7 @@
 
 | File | Purpose | Roadmap Role |
 | :--- | :--- | :--- |
-| `src/components/views/OverviewView.tsx` | Platform KPIs, system health indicators, quick action cards | Live platform statistics from /api/admin/stats; sample series are Demo-only |
+| `src/components/views/OverviewView.tsx` | Platform KPIs, system health indicators, quick action cards | Live platform stats from /api/admin/stats include salon/user/appointment counts, Tehran current-month booking revenue and active staff; sample time series are Demo-only |
 | `src/components/views/BusinessesViewModals.tsx` | Add-salon form and plan-change modal rendering | Controlled by BusinessesView; API/data mutations remain in the parent view |
 | `src/components/views/BusinessesView.tsx` | Salons management table, approval/suspension workflows | Server-backed /api/admin/salons with audited status changes |
 | `src/components/views/UsersView.tsx` | User list, role management, 2FA toggle | Server-backed /api/admin/users with audited role/status changes |
