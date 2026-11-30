@@ -222,7 +222,7 @@ describe('Service assignments (Phase 10, integration)', () => {
 
 describe('Appointments pagination & overview (Phase 10, integration)', () => {
   it('appointments list is paginated with a stable envelope', async () => {
-    const res = await fetch(`${baseUrl}/api/salon/sal-101/appointments?limit=1&offset=0&from=2026-11-28&to=2026-11-28`, {
+    const res = await fetch(`${baseUrl}/api/salon/sal-101/appointments?limit=1&offset=0&from=${OPS_BOOKING_DATE}&to=${OPS_BOOKING_DATE}`, {
       headers: authHeaders(ownerToken),
     });
     expect(res.status).toBe(200);
