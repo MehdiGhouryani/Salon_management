@@ -30,6 +30,7 @@ export const BusinessesViewDrawer: React.FC<BusinessesViewDrawerProps> = ({
   onChangePlan,
   onNotesChange,
 }) => (
+  <>
       {/* Inspected Salon Side Drawer */}
       {salon && (
         <div className="fixed inset-0 z-50 flex justify-end bg-black/40 animate-in fade-in duration-200">
@@ -183,4 +184,5 @@ export const BusinessesViewDrawer: React.FC<BusinessesViewDrawerProps> = ({
           </div>
         </div>
       )}
+  </>
 );
