@@ -4,7 +4,6 @@ import {
   Database,
   Cpu,
   HardDrive,
-  RotateCcw,
   Zap,
   Play,
   Terminal,
@@ -13,7 +12,7 @@ import { useAdmin } from '../../context/AdminContext';
 import { toPersianDigits } from '../../utils/formatters';
 
 export const OperationsView: React.FC = () => {
-  const { metrics, flushRedisCache, runSystemDiagnostic } = useAdmin();
+  const { metrics, isDemoMode, runSystemDiagnostic } = useAdmin();
   const [logFilter, setLogFilter] = useState<'all' | 'error' | 'cron'>('all');
 
   const simulatedLogs = [
@@ -47,14 +46,6 @@ export const OperationsView: React.FC = () => {
 
         <div className="flex items-center gap-2">
           <button
-            onClick={flushRedisCache}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-100 border border-amber-500/20 rounded-xl transition-colors cursor-pointer"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>تخلیه کش Redis</span>
-          </button>
-
-          <button
             onClick={runSystemDiagnostic}
             className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-500 rounded-xl transition-colors cursor-pointer"
           >
@@ -64,10 +55,18 @@ export const OperationsView: React.FC = () => {
         </div>
       </div>
 
-      <p className="text-xs text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/20 border border-amber-500/20 rounded-xl px-3 py-2">
-        شاخص‌های منابع، نرخ کش و لاگ‌های این صفحه نمونه هستند و هنوز به مانیتورینگ واقعی متصل نشده‌اند.
-      </p>
+      {isDemoMode ? (
+        <p className="text-xs text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/20 border border-amber-500/20 rounded-xl px-3 py-2">
+          اعداد و لاگ‌های این صفحه دادهٔ نمونه‌اند و فقط برای پیش‌نمایش حالت Demo هستند.
+        </p>
+      ) : (
+        <p className="text-xs text-[var(--text-secondary)] bg-[var(--bg-elevated)] border border-[var(--border-subtle)] rounded-xl px-3 py-2">
+          در نسخهٔ عملیاتی، این صفحه فعلاً فقط سلامت سرویس و اتصال پایگاه‌داده را بررسی می‌کند؛ پایش CPU، RAM، Redis و لاگ زنده هنوز راه‌اندازی نشده است.
+        </p>
+      )}
 
+      {isDemoMode ? (
+        <>
       {/* Hardware & Infrastructure KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
         <div className="p-4 rounded-2xl bg-white dark:bg-elevated border border-stone-200/90 dark:border-border-default">
@@ -173,6 +172,16 @@ export const OperationsView: React.FC = () => {
           ))}
         </div>
       </div>
+
+        </>
+      ) : (
+        <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 space-y-2">
+          <h3 className="text-sm font-semibold text-[var(--text-primary)]">پایش منابع هنوز متصل نشده است</h3>
+          <p className="text-xs leading-6 text-[var(--text-secondary)]">
+            آمار منابع و لاگ زنده در محیط Production نمایش داده نمی‌شود تا دادهٔ نمونه با وضعیت واقعی اشتباه نشود. برای بررسی وضعیت فعلی سرویس و دیتابیس از «تست سلامت سیستم» استفاده کنید.
+          </p>
+        </div>
+      )}
     </div>
   );
 };

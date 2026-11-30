@@ -65,7 +65,6 @@ export interface DataContextType {
   terminateSession: (id: string) => void;
   terminateAllOtherSessions: () => void;
   metrics: SystemMetrics;
-  flushRedisCache: () => void;
   runSystemDiagnostic: () => Promise<void> | void;
   auditLogs: AuditLog[];
   securitySettings: SecuritySettings;
@@ -444,15 +443,6 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   // System Ops
-  const flushRedisCache = () => {
-    addToast({
-      type: isDemoMode ? 'info' : 'warning',
-      title: 'پاکسازی کش انجام نشد',
-      message: isDemoMode
-        ? 'این عملیات در حالت نمایشی اجرا نمی‌شود؛ هیچ زیرساختی تغییر نکرد.'
-        : 'Redis در نسخه فعلی متصل نیست؛ هیچ کشی پاک نشد.',
-    });
-  };
 
   const runSystemDiagnostic = async () => {
     try {
@@ -574,7 +564,6 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         terminateSession,
         terminateAllOtherSessions,
         metrics,
-        flushRedisCache,
         runSystemDiagnostic,
         auditLogs,
         securitySettings,
