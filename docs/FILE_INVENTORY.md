@@ -70,7 +70,9 @@
 
 | File | Purpose | Security / Route Boundary |
 | :--- | :--- | :--- |
-| `server/routes/admin.ts` | Platform aggregates, salon and user governance, audit logs, and subscription overview | Parent `/api/admin` router applies session authentication and the `super_admin` role gate |
+| `server/routes/admin.ts` | Platform aggregates, audit logs, and subscription overview | Parent `/api/admin` router applies session authentication and the `super_admin` role gate |
+| `server/routes/adminSalons.ts` | Platform salon listing, operational aggregates, and audited status changes | Child router mounted under the protected admin parent; rate limits and transaction/audit behavior retained |
+| `server/routes/adminUsers.ts` | Platform user listing, status changes, and role governance | Child router mounted under the protected admin parent; self/last-super-admin guards, rate limits, and transaction/audit behavior retained |
 | `server/routes/adminSupport.ts` | Platform support-ticket listing, replies, and status changes | Child router mounted beneath the protected admin parent; audit logging and reply rate limit retained |
 | `server/routes/adminIntegrations.ts` | Kavenegar/Zarinpal integration status and credential updates | Child router mounted beneath the protected admin parent; encrypted settings, audit logging, and save rate limit retained |
 
