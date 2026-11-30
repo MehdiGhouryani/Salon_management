@@ -223,6 +223,51 @@ export const appointmentRepository = {
     return res.rows;
   },
 
+  /**
+   * Checks an exact active duplicate without loading the customer's booking history.
+   * bookingDate is canonicalized at the repository boundary for database consistency.
+   */
+  async hasDuplicateClientBooking(
+    phone: string,
+    salonId: string,
+    serviceId: string,
+    bookingDate: string,
+    bookingTime: string,
+    client?: PoolClient
+  ): Promise<boolean> {
+    const parsedDate = parseBookingDateInput(bookingDate);
+    if (!parsedDate) {
+      throw new Error(`Invalid booking date for duplicate lookup: "${bookingDate}".`);
+    }
+    const canonicalDate = parsedDate.canonical;
+
+    if (!isDatabaseConfigured()) {
+      return Array.from(inMemoryAppointments.values()).some((appointment) =>
+        appointment.client_phone === phone &&
+        appointment.salon_id === salonId &&
+        appointment.service_id === serviceId &&
+        appointment.booking_date === canonicalDate &&
+        appointment.booking_time === bookingTime &&
+        appointment.status !== 'cancelled'
+      );
+    }
+
+    const result = await query<{ found: number }>(
+      `SELECT 1 AS found
+       FROM appointments
+       WHERE client_phone = $1
+         AND salon_id = $2
+         AND service_id = $3
+         AND booking_date_greg = $4::date
+         AND booking_time = $5
+         AND status <> 'cancelled'
+       LIMIT 1`,
+      [phone, salonId, serviceId, canonicalDate, bookingTime],
+      client
+    );
+    return result.rows.length > 0;
+  },
+
   async findByClientPhone(phone: string, client?: PoolClient): Promise<DbAppointment[]> {
     if (!isDatabaseConfigured()) {
       return Array.from(inMemoryAppointments.values())

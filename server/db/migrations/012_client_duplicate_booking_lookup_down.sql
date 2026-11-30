@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS idx_appointments_client_duplicate_lookup;

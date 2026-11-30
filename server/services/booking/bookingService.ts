@@ -481,14 +481,13 @@ export const bookingService = {
       }
 
       // Check for exact duplicate client booking on same day and service to prevent double-clicks
-      const clientBookings = await appointmentRepository.findByClientPhone(clientPhone, client);
-      const duplicateBooking = clientBookings.find(
-        (b) =>
-          b.salon_id === params.salonId &&
-          b.service_id === params.serviceId &&
-          b.booking_date === canonicalDate &&
-          b.booking_time === params.bookingTime &&
-          b.status !== 'cancelled'
+      const duplicateBooking = await appointmentRepository.hasDuplicateClientBooking(
+        clientPhone,
+        params.salonId,
+        params.serviceId,
+        canonicalDate,
+        params.bookingTime,
+        client
       );
 
       if (duplicateBooking) {

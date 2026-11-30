@@ -57,6 +57,43 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL booking concurrency (real transac
     expect(created.appointment.staff_id).toBe(db.fixtures.staffId);
   });
 
+  it('exact duplicate lookup checks only the active client/salon/service/date/time key', async () => {
+    const phone = '09370000602';
+    await db.bookingService.createBooking({
+      salonId: db.fixtures.salonId,
+      serviceId: db.fixtures.serviceId,
+      staffId: db.fixtures.staffId,
+      bookingDate: BOOKING_DATE,
+      bookingTime: '19:00',
+      clientName: 'مشتری بررسی رزرو تکراری',
+      clientPhone: phone,
+      ipAddress: '127.0.0.1',
+      userAgent: 'duplicate-lookup-test',
+    });
+
+    expect(await db.appointmentRepository.hasDuplicateClientBooking(
+      phone,
+      db.fixtures.salonId,
+      db.fixtures.serviceId,
+      BOOKING_DATE,
+      '19:00'
+    )).toBe(true);
+    expect(await db.appointmentRepository.hasDuplicateClientBooking(
+      phone,
+      db.fixtures.salonId,
+      db.fixtures.serviceId,
+      BOOKING_DATE,
+      '19:30'
+    )).toBe(false);
+    expect(await db.appointmentRepository.hasDuplicateClientBooking(
+      phone,
+      db.fixtures.salonId,
+      db.fixtures.service2Id,
+      BOOKING_DATE,
+      '19:00'
+    )).toBe(false);
+  });
+
   it('exact-slot race: 5 simultaneous createBooking calls for one slot → exactly 1 succeeds', async () => {
     const phoneBases = ['09370000201', '09370000202', '09370000203', '09370000204', '09370000205'];
 
