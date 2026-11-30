@@ -1,50 +1,60 @@
 # NobatAra — نوبت‌آرا
 
-Persian/RTL salon-appointment platform: customer booking with server-side phone OTP,
-salon operations panel, and a super-admin governance console.
+پلتفرم فارسی و راست‌به‌چپ نوبت‌دهی سالن‌های زیبایی؛ شامل ویترین و رزرو مشتری، پنل عملیاتی سالن و کنسول مدیریت کل پلتفرم.
 
-| | |
+| مشخصه | وضعیت فعلی |
 |---|---|
-| Stack | React 19 + Vite 8 (RTL SPA) · Express + TypeScript (run via `tsx`) · PostgreSQL 16 |
-| Status | **Checkpoint `phase-19-checkpoint`** — DEVELOPMENT COMPLETE · MAIN VERIFIED · CI VERIFIED · **staging/production NOT deployed** |
-| CI | GitHub Actions (`ci.yml`): typecheck/lint/unit · integration · **real-PostgreSQL DB suite** · build+audit · browser E2E |
+| فرانت‌اند | React 19 · Vite 8 · TypeScript · RTL |
+| بک‌اند | Node.js · Express · TypeScript (اجرا با tsx) |
+| دیتابیس | PostgreSQL 16 · زنجیره مهاجرت‌های 001 تا 011 |
+| آزمون‌ها | Vitest · PostgreSQL integration · Playwright |
+| شاخه توسعه | main؛ تغییرات مسیر فعلی مستقیماً روی همین شاخه ثبت می‌شوند |
+| آخرین تأیید CI | [Run 46481535204 — هر ۵ job موفق](https://github.com/MehdiGhouryani/Salon_management/actions/runs/46481535204) |
+| انتشار | به محیط Staging یا Production مستقر نشده است |
 
-## Quick start
+## شروع سریع
 
-```bash
-npm ci
-cp .env.example .env     # dev template, fully commented
-npm run dev              # http://localhost:3000 (in-memory stores without PostgreSQL)
-```
+    npm ci
+    cp .env.example .env
+    npm run dev
 
-With a real database (recommended — the app fails closed in production without one):
+اجرای توسعه با Express و Vite در یک فرایند انجام می‌شود. در حالت بدون PostgreSQL، adapterهای حافظه‌ای صرفاً برای توسعه/آزمون در دسترس‌اند؛ Production بدون دیتابیس پایدار راه‌اندازی نمی‌شود.
 
-```bash
-npm run db:migrate       # apply migrations 001-005 (tracked in schema_migrations)
-npm run db:seed          # idempotent canonical fixtures
-npm run admin:bootstrap  # provision a super admin (operator CLI)
-```
+برای اجرای محلی با PostgreSQL:
 
-## Documentation map
+    npm run db:migrate       # migrations 001–011
+    npm run db:seed          # canonical, idempotent fixtures
+    npm run admin:bootstrap  # create the first super-admin (operator CLI)
 
-| Document | Contents |
+## وضعیت قابلیت‌ها
+
+- **پیاده‌سازی سرورمحور:** احراز هویت OTP و نشست‌ها، کنترل نقش و عضویت سالن، ویترین، رزرو، تاریخچه مشتری، عملیات اصلی سالن، مدیریت سالن‌ها و کاربران، ممیزی، پشتیبانی، تنظیمات اتصال و منطق پرداخت اشتراک.
+- **نیازمند تأیید ارائه‌دهنده واقعی:** ارسال SMS با حساب عملیاتی Kavenegar و تراکنش واقعی/Sandbox زرین‌پال.
+- **هنوز کامل نیست:** صف و عملیات ارسال همگانی/تلاش مجدد و مدیریت الگوهای SMS؛ مانیتورینگ واقعی CPU/RAM/Redis/WebSocket و لاگ زنده؛ API مدیریت سراسری Firewall/IP و نشست‌های همه کاربران.
+- **پیش‌نیاز انتشار:** Docker build و اجرای کانتینر، استقرار Staging، آزمون بازیابی Backup و بررسی دستی صفحه‌خوان/دستگاه واقعی.
+
+## اسناد مرجع
+
+| سند | توضیح |
 |---|---|
-| [`docs/SETUP.md`](docs/SETUP.md) | install, env vars, migrations, tests, SMS setup, **local PostgreSQL without Docker (§7.1)** |
-| [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | deployment/operations guide, release checklist, rate-limiter scale notes (§6.1) |
-| [`docs/SECURITY.md`](docs/SECURITY.md) | threat model → implemented controls → verification evidence |
-| [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md) | remediation ledger + open accepted risks |
-| [`docs/PHASE_18_AUDIT.md`](docs/PHASE_18_AUDIT.md) | production-readiness hardening audit |
-| [`docs/PHASE_19_AUDIT.md`](docs/PHASE_19_AUDIT.md) | pre-release review, endpoint isolation, runtime-tree findings |
-| [`docs/PROJECT_CLOSURE.md`](docs/PROJECT_CLOSURE.md) | checkpoint status, remaining prerequisites, how to resume |
-| [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md) | phase-by-phase sign-off history |
+| [معماری پیاده‌سازی‌شده](docs/ARCHITECTURE.md) | اجزای واقعی، جریان داده، امنیت و محدودیت‌ها |
+| [راهنمای راه‌اندازی](docs/SETUP.md) | نصب، تنظیم محیط، دیتابیس، تست و تنظیم SMS |
+| [استقرار و عملیات](docs/DEPLOYMENT.md) | پیش‌نیازها، Backup، Release checklist و مقیاس‌پذیری |
+| [امنیت](docs/SECURITY.md) | مرزهای اعتماد و کنترل‌های اجراشده |
+| [موارد باز](docs/KNOWN_ISSUES.md) | مشکلات و پیش‌نیازهایی که هنوز باقی‌اند |
+| [وضعیت پیاده‌سازی](docs/IMPLEMENTATION_STATUS.md) | وضعیت فعلی و تاریخچه فازها |
+| [فهرست فایل‌ها](docs/FILE_INVENTORY.md) | راهنمای ساختار کد |
+| [آرشیو بهبود UI/UX](docs/UI_UX_IMPLEMENTATION_ARCHIVE.md) | تصمیم‌ها و گزارش‌های قبلی طراحی |
 
-## Testing
+## آزمون و Build
 
-```bash
-npm test                      # unit + integration + PostgreSQL layers (set TEST_DATABASE_URL for the DB suite)
-npm run test:e2e              # Playwright journeys (CI parity: DATABASE_URL + migrate + seed)
-npm run build && npm start    # production build + server
-```
+    npm run typecheck
+    npm test
+    npm run test:db
+    npm run test:e2e
+    npm run build
+    npm run audit
 
-Rules the repo is built on (see `docs/SECURITY.md`): never fake success, never silently fall back
-to mocks in production, never claim unexecuted tests passed.
+برای آزمون‌های دیتابیس، TEST_DATABASE_URL لازم است؛ برای E2E هم دیتابیس واقعی با migration و seed لازم است. نتیجه آزمون را فقط بعد از اجرای واقعی گزارش کنید.
+
+**اصل پروژه:** موفقیت ساختگی نشان داده نشود، Production به داده mock برنگردد و وضعیت قابلیت‌های تأییدنشده به‌صراحت اعلام شود.

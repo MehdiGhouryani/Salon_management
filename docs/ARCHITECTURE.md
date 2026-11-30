@@ -1,105 +1,114 @@
-# NobatAra — System Architecture & Technical Design
+# NobatAra — معماری پیاده‌سازی‌شده
 
-**Status:** PROPOSED Architecture  
-**Version:** 1.0.0-PROPOSED  
+**وضعیت سند:** As-built · بازبینی 2026-11-30  
+**پشته:** React 19 · Vite 8 · TypeScript · Express · PostgreSQL 16
 
----
+این سند معماری موجود در شاخه main را توصیف می‌کند، نه طرح پیشنهادی یا قابلیت‌های آینده. گزارش‌های تاریخی در اسناد فازها و آرشیو UI/UX باقی مانده‌اند.
 
-## 1. High-Level Architectural Diagram
+## ۱. نمای کلی
 
-```
-┌──────────────────────────────────────────────────────────────────────────────┐
-│                              CLIENT TIER (React 19)                          │
-├───────────────────────┬──────────────────────────────┬───────────────────────┤
-│  Customer Web Portal  │   Salon Operations App       │  Super Admin Console  │
-│  (Next-Gen Mobile Web)│   (Snapp / Digikala Style)   │  (Control Center)     │
-└───────────┬───────────┴──────────────┬───────────────┴───────────┬───────────┘
-            │                          │                           │
-            │   HTTPS / JSON           │   Bearer JWT / Cookie     │   Bearer JWT + 2FA
-            ▼                          ▼                           ▼
-┌──────────────────────────────────────────────────────────────────────────────┐
-│                    FULL-STACK SERVER RUNTIME (Express + Node.js)             │
-├──────────────────────────────────────────────────────────────────────────────┤
-│  Middleware Pipeline:                                                        │
-│   - Rate Limiter (express-rate-limit)                                        │
-│   - Security Headers (Helmet, CORS with whitelist)                           │
-│   - Request Logger & Telemetry                                               │
-│   - Auth Middleware (JWT Token Verification & Role-Based Access Control)     │
-│   - Tenant Isolation Filter (req.tenantId = user.salonId)                    │
-├──────────────────────────────────────────────────────────────────────────────┤
-│  API Route Handlers:                                                         │
-│   ├── /api/public/*         (Public salon discovery, catalog, slots)         │
-│   ├── /api/auth/*           (OTP dispatch, OTP verify, password login, 2FA)  │
-│   ├── /api/customer/*       (Client appointments, self-management)           │
-│   ├── /api/salon/*          (Salon manager appointments, cashflow, staff)    │
-│   ├── /api/admin/*          (Super admin platform governance & audit)        │
-│   └── /api/integrations/*   (SMS webhooks, Bank payment callbacks)           │
-├──────────────────────────────────────────────────────────────────────────────┤
-│  Domain Service Layer:                                                       │
-│   ├── BookingService        (Slot reservation, concurrency locks, state)     │
-│   ├── SmsService            (Kavenegar / MelliSMS pattern dispatch)          │
-│   ├── PaymentService        (Zarinpal / Shaparak B2B subscription gateway)   │
-│   ├── AuditService          (Tamper-proof event trail recording)             │
-│   └── SecurityService       (Session manager, IP blacklist firewall)         │
-└──────────────────────────────────────┬───────────────────────────────────────┘
-                                       │
-                                       ▼
-┌──────────────────────────────────────────────────────────────────────────────┐
-│                          DATA PERSISTENCE TIER                               │
-├──────────────────────────────────────────────────────────────────────────────┤
-│  Relational Database (PostgreSQL / Cloud SQL):                               │
-│   - Salons & Tenant metadata                                                 │
-│   - Services & Staff assignments                                             │
-│   - Bookings & Tracking codes (Unique constraints)                           │
-│   - Users & Role-Based Permissions (RBAC)                                    │
-│   - B2B Transactions & Invoices                                              │
-│   - SMS Dispatch Queue & Status Logs                                         │
-│   - Audit Logs & Active Sessions                                             │
-└──────────────────────────────────────────────────────────────────────────────┘
-```
+    Browser (React SPA, Persian RTL)
+      ├─ Customer storefront + booking wizard
+      ├─ Salon operations panel
+      └─ Super-admin console
+              │ JSON / same-origin API
+              ▼
+    Express application (server.ts → server/app.ts)
+      ├─ Correlation ID, security headers, CORS, request logging
+      ├─ JSON/body limits, cookie parser, session authentication
+      ├─ CSRF protection
+      └─ /api: health · auth · public · salon/:salonId · admin · payments
+          └─ /dev (non-production, explicit test flag)
+              │
+              ▼
+    PostgreSQL 16: salons, services, staff, appointments, customers,
+    users, memberships, OTP challenges, sessions, booking grants,
+    schedules, exceptions, subscriptions, payment ledger, support,
+    audit logs, integration settings and shared rate-limit buckets.
 
----
+## ۲. فرانت‌اند
 
-## 2. Directory & Component Organization (Phase 3 Implemented Architecture)
+- src/App.tsx ترکیب پوسته و مسیرهای نقش‌ها را مدیریت می‌کند.
+- AuthContext وضعیت احراز هویت سمت سرور را نگه می‌دارد؛ UIContext و DataContext مسئول state رابط و داده‌های نمایشی‌اند. AdminContext یک facade سازگاری برای این contextها است، نه مخزن اصلی همه stateها.
+- src/api/client.ts کلاینت مشترک API با ارسال credential، هدر CSRF، timeout، لغو درخواست و خطای ساختاریافته است.
+- useBookingFlow جریان رزرو مشتری را مدیریت می‌کند؛ availability واقعی هنگام ورود کاربر به مرحله انتخاب زمان دریافت می‌شود.
+- useSalonOps، useAdminOps و useSupportOps دسترسی به عملیات واقعی API را در صفحات مربوطه تجمیع می‌کنند.
+- src/mock شامل داده‌های پیش‌نمایش و fixtures حالت Demo است؛ نباید منبع موفقیت یا داده واقعی در Production باشد.
 
-The full-stack server architecture is established and verified in Phase 3:
+## ۳. بک‌اند و مرزهای API
 
-```
-├── server.ts                   # Root unified entry point (dev: Vite middleware, prod: static dist/ + API)
-├── server/
-│   ├── index.ts                # Server runner & graceful shutdown lifecycle
-│   ├── app.ts                  # Express application factory & middleware composition
-│   ├── config.ts               # Centralized configuration parser with fail-fast validation
-│   ├── middleware/
-│   │   ├── security.ts         # Security headers, CORS policy, sanitized HTTP logger
-│   │   └── errorHandler.ts     # Centralized error handler & strict /api/* 404 handler
-│   └── routes/
-│       ├── index.ts            # Root API aggregator mounted under /api
-│       └── health.ts           # GET /api/health/live and GET /api/health/ready
-├── src/                        # React 19 Frontend
-│   ├── components/             # Reusable UI components for 3 personas
-│   ├── context/                # Client state management
-│   ├── utils/                  # Environment & date formatting utilities
-│   └── mock/                   # Explicitly tagged demo fixtures
-└── docs/                       # Architecture, PRD, Security, and QA docs
-```
+ورودی اجرا server.ts است و server/app.ts برنامه Express را می‌سازد. تجمیع routeها در server/routes/index.ts انجام می‌شود:
 
----
+| مسیر | مسئولیت |
+|---|---|
+| /api/health | liveness و readiness دیتابیس |
+| /api/auth | درخواست/تأیید OTP، نشست‌ها و ابطال نشست حساب فعلی |
+| /api/public | کشف سالن، خدمات، availability، رزرو، پیگیری و نوبت‌های مشتری |
+| /api/salon/:salonId | پروفایل، نوبت‌ها، خدمات، پرسنل، ساعات کاری، استثناها و تیکت سالن |
+| /api/admin | آمار پلتفرم، سالن‌ها، کاربران، ممیزی، پشتیبانی، اشتراک و تنظیمات اتصال |
+| /api/payments | callback درگاه که در سمت سرور اعتبارسنجی می‌شود |
+| /api/dev | ابزارهای آزمون؛ در Production وجود ندارند و در محیط غیرتولیدی نیز به opt-in صریح نیاز دارند |
 
-## 3. Security Architecture & Threat Mitigation (Phase 5 Implemented)
+زنجیره middleware شامل شناسه همبستگی درخواست، هدرهای امنیتی، CORS، logger پاک‌سازی‌شده، parsing محدودشده، cookie parser، احراز نشست و CSRF است. مسیرهای ناشناخته /api/* پاسخ JSON 404 می‌گیرند.
 
-1. **Authentication Architecture**:
-   - Customer & Staff authentication: Phone-based cryptographic OTP issuing a 256-bit entropy session token (`nobatara_session`) stored hashed at rest (`SHA-256`) and transmitted via `HttpOnly`, `Path=/`, `SameSite=lax`, `Secure` (production) cookies.
-   - Public registration strictly binds users to `platform_role = 'user'`.
-   - Super admin authentication: Dedicated server session verification (`requirePlatformRole('super_admin')`). Bootstrapping initial super admin is restricted exclusively to CLI operator command (`scripts/bootstrapAdmin.ts`), never exposed over HTTP.
-2. **Tenant Isolation Enforcement**:
-   - Every `/api/salon/:salonId/*` route passes through `requireSalonMembership`, validating active membership in the target salon. Super admins have platform-wide governance override.
-   - Staff operations pass through `requireSalonPermission` checking fine-grained permissions (e.g. `appointments:write`).
-3. **Double-Booking & Concurrency Protection**:
-   - A PostgreSQL unique constraint `UNIQUE (salon_id, staff_id, booking_date, booking_time)` prevents simultaneous booking of the same specialist.
-4. **Rate Limiting & Anti-Bruteforce**:
-   - `/api/auth/otp/request`: Enforces 60-second resend cooldown and 5 requests per 10 minutes limit.
-   - `/api/auth/otp/verify`: Max 3 failed attempts before code invalidation; atomic single-use consumption (`consumed_at = NOW()`) prevents replay.
-5. **CSRF & Origin Protection**:
-   - `csrfProtection` middleware validates Origin/Referer or enforces custom anti-CSRF header (`X-NobatAra-Client`) on all state-changing requests (`POST`, `PUT`, `PATCH`, `DELETE`).
+## ۴. هویت، امنیت و مرز مستأجر
 
+- OTP با مولد رمزنگاری‌شده ساخته می‌شود؛ challenge با HMAC نگهداری می‌شود و purpose، expiry، cooldown، سقف تلاش و مصرف اتمیک دارد.
+- نشست از توکن opaque با entropy بالا استفاده می‌کند؛ دیتابیس hash توکن را نگه می‌دارد و cookie در مرورگر HttpOnly است.
+- نقش super-admin فقط از نشست تأییدشده سرور به دست می‌آید؛ ایجاد نخستین مدیر کل از CLI اپراتور انجام می‌شود.
+- routeهای سالن با requireSalonMembership و مجوزهای عملیاتی محدود می‌شوند؛ شناسه سالن ارسالی مرورگر به‌تنهایی مجوز دسترسی نیست.
+- تغییر وضعیت‌های حساس و عملیات مدیریتی از مسیرهای کنترل‌شده و ثبت ممیزی عبور می‌کنند.
+
+## ۵. موتور رزرو
+
+server/services/booking/bookingRules.ts قواعد مشترک زمان‌بندی را برای رزرو عمومی، رزرو دستی سالن و جابه‌جایی نوبت فراهم می‌کند. تاریخ به تقویم کاری تهران canonical می‌شود؛ ساعات کاری سالن/پرسنل، استثناها، مدت خدمت، صلاحیت پرسنل و ممنوعیت تاریخ گذشته بررسی می‌شوند.
+
+ثبت رزرو PostgreSQL در تراکنش انجام می‌شود. قفل advisory تراکنشی بر اساس سالن و تاریخ، بررسی هم‌پوشانی بازه‌ها و قیود دیتابیس، از ثبت هم‌زمان نوبت‌های متداخل جلوگیری می‌کنند. مجوز رزرو مهمان نیز در همان تراکنش مصرف می‌شود تا در صورت شکست رزرو rollback شود.
+
+## ۶. دیتابیس و مهاجرت‌ها
+
+مهاجرت‌های versioned در server/db/migrations/ نگهداری می‌شوند و وضعیت اجرا در schema_migrations ثبت می‌شود. زنجیره فعلی:
+
+1. 001_initial_schema
+2. 002_auth_and_sessions
+3. 003_rbac_and_roles
+4. 004_canonical_dates_and_schedule_integrity
+5. 005_booking_grants
+6. 006_shared_rate_limit_buckets
+7. 007_support_tickets
+8. 008_saas_subscriptions_and_payments
+9. 009_subscription_payment_ledger_link
+10. 010_one_in_flight_subscription_payment
+11. 011_platform_integrations
+
+هر migration جدید باید فایل rollback متناظر داشته باشد و قبل از Production در Staging آزمایش شود.
+
+## ۷. Rate limiting
+
+server/middleware/rateLimit.ts در صورت پیکربندی PostgreSQL از جدول api_rate_limit_buckets استفاده می‌کند. کلید bucket یک HMAC از شناسه سمت سرور است؛ شمارنده با UPSERT اتمیک به‌روزرسانی و ردیف‌های منقضی‌شده به‌صورت batch پاک می‌شوند. شمارش درخواست‌های OTP نیز در حالت دیتابیس از otp_challenges خوانده می‌شود.
+
+Map حافظه‌ای فقط fallback محیط توسعه/آزمون بدون دیتابیس است. این مسیر جایگزین ذخیره‌سازی پایدار Production نیست. مقیاس‌پذیری چندنمونه‌ای همچنان نیازمند آزمون بار، ظرفیت connection pool، SESSION_SECRET یکسان و تنظیم صحیح proxy trust است.
+
+## ۸. قابلیت‌های موجود و مرزهای تکمیل
+
+| قابلیت | وضعیت واقعی |
+|---|---|
+| ویترین، availability و رزرو مشتری | API و موتور دیتابیس پیاده‌سازی شده؛ CI شامل تست واقعی مرورگر/دیتابیس است |
+| پنل عملیات سالن | بخش عمده عملیات اصلی به API و PostgreSQL متصل است |
+| مدیریت سالن/کاربر، ممیزی و تیکت | مسیرهای اصلی مدیریتی و تست‌های HTTP دارند |
+| تنظیمات Kavenegar و Zarinpal | مدیریت امن تنظیمات رمز‌شده و DTO بدون secret پیاده‌سازی شده |
+| منطق پرداخت اشتراک Zarinpal | request، verify، callback و ledger پیاده‌سازی شده؛ تأیید با حساب واقعی اپراتور هنوز لازم است |
+| ارسال OTP از Kavenegar | adapter و fail-closed پیاده‌سازی شده؛ ارسال زنده نیازمند API key، template تأییدشده و اعتبار است |
+| صف ارسال همگانی، retry و ویرایش template پیامک | صفحه فعلی داده/رفتار نمونه دارد؛ عملیات زنده کامل نیست |
+| CPU/RAM/Redis/WebSocket و لاگ زنده | صفحه عملیات هنوز شاخص‌های نمونه دارد؛ health/readiness واقعی است |
+| Firewall/IP blacklist و مدیریت سراسری نشست کاربران | API مدیریتی کامل موجود نیست؛ SecurityView نشست‌های حساب فعلی را مدیریت می‌کند |
+| استقرار Staging/Production | انجام نشده است |
+| صفحه‌خوان و دستگاه فیزیکی | بررسی دستی نهایی انجام نشده است |
+
+## ۹. اصول تغییر معماری
+
+- ابتدا مصرف‌کننده‌ها و قرارداد API را بررسی کن؛ حذف بر اساس نام یا اندازه فایل ممنوع است.
+- قواعد دامنه در routeها تکثیر نشوند؛ از service و repository مشترک استفاده شود.
+- خطای زیرساخت نباید به داده mock یا موفقیت ساختگی منجر شود.
+- تغییر schema با migration و rollback انجام شود.
+- هر تغییر همراه با تست متناسب و مستند به‌روز ثبت شود.
