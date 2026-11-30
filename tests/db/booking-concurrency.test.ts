@@ -18,6 +18,7 @@ import { nextTehranSaturday, shiftIsoDate } from '../helpers/bookingDates.ts';
 let db: DbUnderTest;
 const BOOKING_DATE = nextTehranSaturday();
 const FRIDAY_DATE = shiftIsoDate(BOOKING_DATE, -1);
+const LEGACY_BOOKING_DATE = shiftIsoDate(BOOKING_DATE, 7);
 
 describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL booking concurrency (real transactions)', () => {
   beforeAll(async () => {
@@ -63,7 +64,7 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL booking concurrency (real transac
 
     // Exactly one row persisted for that slot
     const persisted = await db.raw.query(
-      `SELECT COUNT(*)::int AS c FROM appointments WHERE salon_id = $1 AND staff_id = $2 AND booking_date = $3::date AND booking_time = '15:00' AND status <> 'cancelled'`,
+      `SELECT COUNT(*)::int AS c FROM appointments WHERE salon_id = $1 AND staff_id = $2 AND booking_date = $3 AND booking_time = '15:00' AND status <> 'cancelled'`,
       [db.fixtures.salonId, db.fixtures.staffId, BOOKING_DATE]
     );
     expect(persisted.rows[0].c).toBe(1);
@@ -110,7 +111,7 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL booking concurrency (real transac
     // membership, not identity (Phase 18: the previous '10:00'-only check was
     // a nondeterministic over-specification).
     const persisted = await db.raw.query(
-      `SELECT booking_time, end_time FROM appointments WHERE salon_id = $1 AND staff_id = $2 AND booking_date = $3::date AND status <> 'cancelled'`,
+      `SELECT booking_time, end_time FROM appointments WHERE salon_id = $1 AND staff_id = $2 AND booking_date = $3 AND status <> 'cancelled'`,
       [db.fixtures.salonId, db.fixtures.staffId, BOOKING_DATE]
     );
     expect(persisted.rows.length).toBe(1);
@@ -164,7 +165,7 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL booking rules & rollback (Phase 0
       salonId: db.fixtures.salonId,
       serviceId: db.fixtures.serviceId,
       staffId: db.fixtures.staffId,
-      bookingDate: BOOKING_DATE,
+      bookingDate: LEGACY_BOOKING_DATE,
       bookingTime: '10:00',
       clientName: 'نوبت قدیمی بدون ساعت پایان',
       clientPhone: '09370000511',
@@ -181,7 +182,7 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL booking rules & rollback (Phase 0
         salonId: db.fixtures.salonId,
         serviceId: db.fixtures.serviceId,
         staffId: db.fixtures.staffId,
-        bookingDate: BOOKING_DATE,
+        bookingDate: LEGACY_BOOKING_DATE,
         bookingTime: '10:30',
         clientName: 'متقاضی بازه هم‌پوشان',
         clientPhone: '09370000512',
