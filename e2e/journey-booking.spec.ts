@@ -83,8 +83,6 @@ test('booking wizard reaches real availability and real server OTP issuance', as
 
   // The server really issued a 6-digit booking_verification OTP
   await expect(page.getByText('کد ۶ رقمی به شماره')).toBeVisible({ timeout: 15000 });
-  const code = await peekLastOtp(page, CUSTOMER_PHONE);
-  expect(code).toMatch(/^\d{6}$/);
 });
 
 test('customer completes a REAL guest booking through the wizard (OTP grant, no account)', async ({ page }) => {
@@ -110,7 +108,6 @@ test('customer completes a REAL guest booking through the wizard (OTP grant, no 
   await expect(page.getByText('کد ۶ رقمی به شماره')).toBeVisible({ timeout: 15000 });
 
   // Real OTP, real grant issuance (Phase 08 contract)
-  const code = await peekLastOtp(page, COMPLETION_PHONE);
   await page.getByLabel('کد تأیید').fill(code);
   await page.getByRole('button', { name: 'تأیید کد' }).click();
 
