@@ -23,7 +23,7 @@
 | `src/main.tsx` | React 19 DOM Root Mount | Entry mount |
 | `src/App.tsx` | App shell, Persona router, Admin category tabs | Current app shell; server-verified persona access in Production |
 | `src/context/ThemeContext.tsx` | Theme state (light / dark) with CSS class synchronization | Retain; provides tokens |
-| `src/context/AdminContext.tsx` | Compatibility facade composing AuthContext, UIContext and DataContext; demo-only state is separate from server-backed operational hooks | In Phase 3-5: Transition from purely mock state to server-backed data layer with client fallback for demo mode |
+| `src/context/AdminContext.tsx` | Compatibility facade composing AuthContext, UIContext and DataContext | Retained to keep existing consumers stable; new server-backed operations should use bounded API hooks/contexts rather than grow this facade |
 | `src/types/admin.ts` | Central TypeScript interfaces & enums | Evolve with strict API response contracts and DB schema types |
 | `src/index.css` | Tailwind v4 import, custom theme variables, scrollbar styling | Centralized design tokens |
 | `src/utils/formatters.ts` | Persian numbers, currency, date, and masking utilities | Retain & expand for ISO-8601 to Jalali conversion |

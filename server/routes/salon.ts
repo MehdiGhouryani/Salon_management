@@ -16,12 +16,6 @@ import { bookingService } from '../services/booking/bookingService.ts';
 import { extractClientIp } from '../services/auth/sessionService.ts';
 import { normalizeIranianPhone } from '../utils/phone.ts';
 import { parseBookingDateInput } from '../utils/jalali.ts';
-import {
-  addMinutesToTimeString,
-  formatIranianDate,
-  getIranianDayOfWeek,
-  parseBookingDate,
-} from '../utils/bookingTime.ts';
 
 /** Canonical "today" in the Asia/Tehran business timezone (Gregorian YYYY-MM-DD). */
 function tehranTodayIso(): string {

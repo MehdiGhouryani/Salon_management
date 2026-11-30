@@ -7,8 +7,6 @@ import {
   getSalonBySlug,
   luxuryBannerPresets,
   DetailedSalonData,
-  SalonServiceItem,
-  SalonStaffItem,
 } from '../../mock/salonDirectoryData';
 import { SalonQrModal } from '../common/SalonQrModal';
 import { SalonSupportTab } from '../salon/SalonSupportTab';
