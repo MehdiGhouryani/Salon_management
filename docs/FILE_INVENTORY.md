@@ -60,6 +60,12 @@
 
 ---
 
+## 5A. Salon API Route Modules
+
+| `server/routes/salon.ts` | Tenant operations: profile, appointments, services, staff, hours and exceptions | Parent router applies CSRF + tenant membership; support and subscription routes are mounted from separate child routers |
+| `server/routes/salonSupport.ts` | Salon-owned ticket list, creation and replies | Child router under `/api/salon/:salonId/support/*`; owner/manager permission and tenant scoping |
+| `server/routes/salonSubscription.ts` | Salon subscription summary and checkout | Child router under `/api/salon/:salonId/subscription*`; owner/manager permission and checkout rate limit |
+
 ## 6. Persona 3: Super Admin Console
 
 | File | Purpose | Roadmap Role |

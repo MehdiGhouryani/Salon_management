@@ -37,14 +37,14 @@
 
 ## ۳. بک‌اند و مرزهای API
 
-ورودی اجرا server.ts است و server/app.ts برنامه Express را می‌سازد. تجمیع routeها در server/routes/index.ts انجام می‌شود:
+ورودی اجرا server.ts است و server/app.ts برنامه Express را می‌سازد. تجمیع routeها در server/routes/index.ts انجام می‌شود. Routeهای عملیات سالن در salon.ts هستند؛ پشتیبانی و اشتراک به salonSupport.ts و salonSubscription.ts تفکیک شده‌اند و زیر همان مسیر tenant-scoped mount می‌شوند:
 
 | مسیر | مسئولیت |
 |---|---|
 | /api/health | liveness و readiness دیتابیس |
 | /api/auth | درخواست/تأیید OTP، نشست‌ها و ابطال نشست حساب فعلی |
 | /api/public | کشف سالن، خدمات، availability، رزرو، پیگیری و نوبت‌های مشتری |
-| /api/salon/:salonId | پروفایل، نوبت‌ها، خدمات، پرسنل، ساعات کاری، استثناها و تیکت سالن |
+| /api/salon/:salonId | پروفایل، نوبت‌ها، خدمات، پرسنل، ساعات کاری، استثناها، پشتیبانی (`salonSupport.ts`) و اشتراک/checkout (`salonSubscription.ts`) |
 | /api/admin | آمار پلتفرم، سالن‌ها، کاربران، ممیزی، پشتیبانی، اشتراک و تنظیمات اتصال |
 | /api/payments | callback درگاه که در سمت سرور اعتبارسنجی می‌شود |
 | /api/dev | ابزارهای آزمون؛ در Production وجود ندارند و در محیط غیرتولیدی نیز به opt-in صریح نیاز دارند |
@@ -56,7 +56,7 @@
 - OTP با مولد رمزنگاری‌شده ساخته می‌شود؛ challenge با HMAC نگهداری می‌شود و purpose، expiry، cooldown، سقف تلاش و مصرف اتمیک دارد.
 - نشست از توکن opaque با entropy بالا استفاده می‌کند؛ دیتابیس hash توکن را نگه می‌دارد و cookie در مرورگر HttpOnly است.
 - نقش super-admin فقط از نشست تأییدشده سرور به دست می‌آید؛ ایجاد نخستین مدیر کل از CLI اپراتور انجام می‌شود.
-- routeهای سالن با requireSalonMembership و مجوزهای عملیاتی محدود می‌شوند؛ شناسه سالن ارسالی مرورگر به‌تنهایی مجوز دسترسی نیست.
+- routeهای سالن با requireSalonMembership و مجوزهای عملیاتی محدود می‌شوند؛ شناسه سالن ارسالی مرورگر به‌تنهایی مجوز دسترسی نیست. router والد CSRF و عضویت سالن را اعمال می‌کند؛ مسیرهای پشتیبانی/اشتراک نیز مجوزهای owner/manager مختص خود را نگه می‌دارند.
 - تغییر وضعیت‌های حساس و عملیات مدیریتی از مسیرهای کنترل‌شده و ثبت ممیزی عبور می‌کنند.
 
 ## ۵. موتور رزرو
@@ -109,7 +109,16 @@ Map حافظه‌ای فقط fallback محیط توسعه/آزمون بدون د
 
 مسیر `GET /api/admin/operations/metrics` پشت RBAC نقش `super_admin` قرار دارد و فقط مقادیر عمومی runtime را برمی‌گرداند: uptime فرایند و سیستم، نسخه Node، RSS/Heap، حافظه کل/آزاد، load average و وضعیت/latency دیتابیس. پاسخ با `Cache-Control: no-store` ارسال می‌شود؛ secret، hostname، خطای داخلی دیتابیس یا داده‌های کاربران برگردانده نمی‌شود. درصد CPU یا آمار Redis/WebSocket/صف و log stream در این endpoint وجود ندارد.
 
-## ۹. اصول تغییر معماری
+## ۹. تفکیک routeهای پنل سالن
+
+فایل salon.ts مسئول profile، dashboard، appointments، services، staff، working-hours و exceptions است. دو router فرزند در همان namespace و با mergeParams نگهداری می‌شوند:
+
+- salonSupport.ts: فهرست تیکت‌های همان سالن، ایجاد تیکت و پاسخ.
+- salonSubscription.ts: خلاصه اشتراک و شروع checkout زرین‌پال.
+
+`salonRouter` آن‌ها را پس از middlewareهای مشترک CSRF و tenant membership mount می‌کند؛ URL عمومی تغییر نکرده و کنترل owner/manager و rate limit checkout حفظ شده‌اند.
+
+## ۱۰. اصول تغییر معماری
 
 - ابتدا مصرف‌کننده‌ها و قرارداد API را بررسی کن؛ حذف بر اساس نام یا اندازه فایل ممنوع است.
 - قواعد دامنه در routeها تکثیر نشوند؛ از service و repository مشترک استفاده شود.
