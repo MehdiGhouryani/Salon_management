@@ -66,6 +66,14 @@
 | `server/routes/salonSupport.ts` | Salon-owned ticket list, creation and replies | Child router under `/api/salon/:salonId/support/*`; owner/manager permission and tenant scoping |
 | `server/routes/salonSubscription.ts` | Salon subscription summary and checkout | Child router under `/api/salon/:salonId/subscription*`; owner/manager permission and checkout rate limit |
 
+## 5B. Super-admin API Route Modules
+
+| File | Purpose | Security / Route Boundary |
+| :--- | :--- | :--- |
+| `server/routes/admin.ts` | Platform aggregates, salon and user governance, audit logs, and subscription overview | Parent `/api/admin` router applies session authentication and the `super_admin` role gate |
+| `server/routes/adminSupport.ts` | Platform support-ticket listing, replies, and status changes | Child router mounted beneath the protected admin parent; audit logging and reply rate limit retained |
+| `server/routes/adminIntegrations.ts` | Kavenegar/Zarinpal integration status and credential updates | Child router mounted beneath the protected admin parent; encrypted settings, audit logging, and save rate limit retained |
+
 ## 6. Persona 3: Super Admin Console
 
 | File | Purpose | Roadmap Role |

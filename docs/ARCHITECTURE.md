@@ -37,7 +37,7 @@
 
 ## ۳. بک‌اند و مرزهای API
 
-ورودی اجرا server.ts است و server/app.ts برنامه Express را می‌سازد. تجمیع routeها در server/routes/index.ts انجام می‌شود. Routeهای عملیات سالن در salon.ts هستند؛ پشتیبانی و اشتراک به salonSupport.ts و salonSubscription.ts تفکیک شده‌اند و زیر همان مسیر tenant-scoped mount می‌شوند:
+ورودی اجرا server.ts است و server/app.ts برنامه Express را می‌سازد. تجمیع routeها در server/routes/index.ts انجام می‌شود. Routeهای عملیات سالن در salon.ts هستند؛ پشتیبانی و اشتراک به salonSupport.ts و salonSubscription.ts تفکیک شده‌اند و زیر همان مسیر tenant-scoped mount می‌شوند. در بخش ادمین نیز admin.ts مسئول آمار و governance است و endpointهای پشتیبانی و تنظیمات اتصال در adminSupport.ts و adminIntegrations.ts به‌صورت child router و زیر همان احراز نشست و نقش super_admin mount می‌شوند:
 
 | مسیر | مسئولیت |
 |---|---|
@@ -45,7 +45,7 @@
 | /api/auth | درخواست/تأیید OTP، نشست‌ها و ابطال نشست حساب فعلی |
 | /api/public | کشف سالن، خدمات، availability، رزرو، پیگیری و نوبت‌های مشتری |
 | /api/salon/:salonId | پروفایل، نوبت‌ها، خدمات، پرسنل، ساعات کاری، استثناها، پشتیبانی (`salonSupport.ts`) و اشتراک/checkout (`salonSubscription.ts`) |
-| /api/admin | آمار پلتفرم، سالن‌ها، کاربران، ممیزی، پشتیبانی، اشتراک و تنظیمات اتصال |
+| /api/admin | آمار، سالن‌ها، کاربران، ممیزی و اشتراک در `admin.ts`؛ پشتیبانی در `adminSupport.ts`؛ تنظیمات اتصال در `adminIntegrations.ts` (همه زیر gate واحد super-admin) |
 | /api/payments | callback درگاه که در سمت سرور اعتبارسنجی می‌شود |
 | /api/dev | ابزارهای آزمون؛ در Production وجود ندارند و در محیط غیرتولیدی نیز به opt-in صریح نیاز دارند |
 
