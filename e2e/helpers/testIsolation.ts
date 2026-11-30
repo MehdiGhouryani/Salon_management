@@ -24,7 +24,7 @@
  *    E2E_TEST_PHONE_ALLOWLIST (server/routes/dev.ts) — the integration suite
  *    asserts the two lists match.
  */
-import { test as base, expect } from '@playwright/test';
+import { test as base, expect, type Page } from '@playwright/test';
 
 /** Every phone number any E2E journey requests an OTP for (national format). */
 const E2E_OTP_PHONES = [
@@ -54,5 +54,51 @@ export const test = base.extend({
     await use(page);
   },
 });
+
+
+/**
+ * Clicks a UI control that requests a login/booking OTP, waits for the real
+ * server response, and only then reads the development-only mock SMS record.
+ * A locator click does not wait for its asynchronous network handler.
+ */
+export async function requestUiOtpCode(
+  page: Page,
+  phone: string,
+  trigger: () => Promise<unknown>
+): Promise<string> {
+  const requestResponse = page.waitForResponse(
+    (response) => {
+      if (response.request().method() !== 'POST') return false;
+      try {
+        return new URL(response.url()).pathname === '/api/auth/otp/request';
+      } catch {
+        return false;
+      }
+    },
+    { timeout: 15_000 }
+  );
+
+  await trigger();
+  const response = await requestResponse;
+  const payload = await response.json() as { success?: boolean; error?: string; message?: string };
+  expect(response.status(), payload.message || payload.error || 'OTP request must succeed').toBe(200);
+  expect(payload.success).toBe(true);
+
+  const peek = await page.request.get(
+    '/api/dev/otp-peek?phone=' + encodeURIComponent(phone)
+  );
+  expect(peek.status()).toBe(200);
+  const peekPayload = await peek.json() as {
+    success?: boolean;
+    otp?: { code?: unknown; phone?: string } | null;
+  };
+  expect(peekPayload.success).toBe(true);
+  expect(peekPayload.otp?.phone).toBe(phone);
+
+  const code = peekPayload.otp?.code;
+  expect(typeof code).toBe('string');
+  expect(code).toMatch(/^\d{6}$/);
+  return code as string;
+}
 
 export { expect };

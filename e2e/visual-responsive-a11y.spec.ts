@@ -13,7 +13,7 @@
  * screen-reader testing remain manual follow-ups (documented in the Phase 18
  * audit as NOT TESTED in this environment).
  */
-import { test, expect } from './helpers/testIsolation';
+import { test, expect, requestUiOtpCode } from './helpers/testIsolation';
 import AxeBuilder from '@axe-core/playwright';
 
 const WIDTHS = [360, 390, 768, 1024, 1440] as const;
@@ -142,9 +142,9 @@ test.describe('Salon panel responsive + a11y', () => {
     const loginInput = page.getByPlaceholder('09121112233');
     await expect(loginInput).toBeVisible({ timeout: 15000 });
     await loginInput.fill('09361000005');
-    await page.getByRole('button', { name: 'دریافت کد تایید یکبار مصرف' }).click();
-    const peek = await page.request.get('/api/dev/otp-peek?phone=09361000005');
-    const code = (await peek.json()).otp?.code;
+    const code = await requestUiOtpCode(page, '09361000005', () =>
+      page.getByRole('button', { name: 'دریافت کد تایید یکبار مصرف' }).click()
+    );
     await page.getByPlaceholder('123456', { exact: true }).fill(code);
     await page.getByRole('button', { name: 'تایید کد و ورود به سالن' }).click();
 
@@ -167,9 +167,9 @@ test.describe('Super Admin responsive + a11y', () => {
     const loginInput = page.getByPlaceholder('09120000001');
     await expect(loginInput).toBeVisible({ timeout: 15000 });
     await loginInput.fill('09361000020');
-    await page.getByRole('button', { name: /دریافت کد/ }).click();
-    const qaPeek = await page.request.get('/api/dev/otp-peek?phone=09361000020');
-    const code = (await qaPeek.json()).otp?.code;
+    const code = await requestUiOtpCode(page, '09361000020', () =>
+      page.getByRole('button', { name: /دریافت کد/ }).click()
+    );
     await page.getByPlaceholder('123456', { exact: true }).fill(code);
     await page.getByRole('button', { name: /تایید/ }).last().click();
 

@@ -8,7 +8,7 @@
  * asserts the booking appears from the SERVER, cancels it, and verifies the
  * cancelled status is the server's response.
  */
-import { test, expect } from './helpers/testIsolation';
+import { test, expect, requestUiOtpCode } from './helpers/testIsolation';
 
 const HISTORY_PHONE = '09364567892';
 
@@ -81,11 +81,9 @@ test('customer logs in via OTP and manages a real booking end-to-end', async ({ 
   const modalPhone = page.getByPlaceholder('09123456789');
   await expect(modalPhone).toBeVisible({ timeout: 10000 });
   await modalPhone.fill(HISTORY_PHONE);
-  await page.getByRole('button', { name: 'دریافت کد تایید' }).click();
-
-  const loginOtpRes = await page.request.get(`/api/dev/otp-peek?phone=${HISTORY_PHONE}`);
-  const loginCode = (await loginOtpRes.json()).otp?.code;
-  expect(loginCode).toMatch(/^\d{6}$/);
+  const loginCode = await requestUiOtpCode(page, HISTORY_PHONE, () =>
+    page.getByRole('button', { name: 'دریافت کد تایید' }).click()
+  );
 
   await page.getByPlaceholder('123456', { exact: true }).fill(loginCode);
   await page.getByRole('button', { name: 'تایید و ورود به سیستم' }).click();

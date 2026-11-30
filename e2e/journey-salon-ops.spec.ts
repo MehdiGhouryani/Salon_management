@@ -7,7 +7,7 @@
  * In dev (in-memory adapter) the seeded salon manager account is used; the
  * same journey runs against PostgreSQL in CI where memberships live in the DB.
  */
-import { test, expect } from './helpers/testIsolation';
+import { test, expect, requestUiOtpCode } from './helpers/testIsolation';
 
 const STAFF_PHONE = '09361000005';
 
@@ -27,11 +27,9 @@ test('salon member logs in, reads real dashboard, books walk-in, settles it', as
   const loginInput = page.getByPlaceholder('09121112233');
   await expect(loginInput).toBeVisible({ timeout: 15000 });
   await loginInput.fill(STAFF_PHONE);
-  await page.getByRole('button', { name: 'دریافت کد تایید یکبار مصرف' }).click();
-
-  const peek = await page.request.get(`/api/dev/otp-peek?phone=${STAFF_PHONE}`);
-  const code = (await peek.json()).otp?.code;
-  expect(code).toMatch(/^\d{6}$/);
+  const code = await requestUiOtpCode(page, STAFF_PHONE, () =>
+    page.getByRole('button', { name: 'دریافت کد تایید یکبار مصرف' }).click()
+  );
 
   await page.getByPlaceholder('123456', { exact: true }).fill(code);
   await page.getByRole('button', { name: 'تایید کد و ورود به سالن' }).click();

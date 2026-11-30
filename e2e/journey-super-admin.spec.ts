@@ -6,7 +6,7 @@
  * reactivate) through the BusinessesView UI, confirms the audit trail
  * records the mutations, and verifies a non-admin role is forbidden.
  */
-import { test, expect } from './helpers/testIsolation';
+import { test, expect, requestUiOtpCode } from './helpers/testIsolation';
 
 const ADMIN_PHONE = '09361000020';
 const TARGET_SALON = 'sal-101';
@@ -26,11 +26,10 @@ test('super admin governs the platform end-to-end', async ({ page }) => {
   const loginInput = page.getByPlaceholder('09120000001');
   await expect(loginInput).toBeVisible({ timeout: 15000 });
   await loginInput.fill(ADMIN_PHONE);
-  await page.getByRole('button', { name: /دریافت کد/ }).click();
+  const code = await requestUiOtpCode(page, ADMIN_PHONE, () =>
+    page.getByRole('button', { name: /دریافت کد/ }).click()
+  );
 
-  const peek = await page.request.get(`/api/dev/otp-peek?phone=${ADMIN_PHONE}`);
-  const code = (await peek.json()).otp?.code;
-  expect(code).toMatch(/^\d{6}$/);
   await page.getByPlaceholder('123456', { exact: true }).fill(code);
   await page.getByRole('button', { name: /تایید و ورود|ورود به پنل|تایید/ }).last().click();
 

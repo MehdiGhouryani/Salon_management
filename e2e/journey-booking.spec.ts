@@ -5,20 +5,11 @@
  * The wizard loads availability when the customer enters step 2 (time selection).
  * Both tests exercise the real API; no booking or availability endpoint is stubbed.
  */
-import { test, expect } from './helpers/testIsolation';
+import { test, expect, requestUiOtpCode } from './helpers/testIsolation';
 import type { Page } from '@playwright/test';
 
 const CUSTOMER_PHONE = '09364567890';
 const COMPLETION_PHONE = '09364567891';
-
-async function peekLastOtp(page: Page, phone: string): Promise<string> {
-  const res = await page.request.get(`/api/dev/otp-peek?phone=${phone}`);
-  expect(res.status()).toBe(200);
-  const body = await res.json();
-  expect(body.success).toBe(true);
-  expect(body.otp?.code).toMatch(/^\d{6}$/);
-  return body.otp.code;
-}
 
 function isAvailabilityResponse(response: import('@playwright/test').Response): boolean {
   return response.request().method() === 'GET' &&
@@ -86,7 +77,9 @@ test('booking wizard reaches real availability and real server OTP issuance', as
   // Step 3: identity + phone → REAL server OTP request
   await page.getByLabel('نام و نام خانوادگی').fill('کاربر سفر رزرو');
   await page.getByLabel('شماره موبایل').fill(CUSTOMER_PHONE);
-  await page.getByRole('button', { name: 'دریافت کد تأیید' }).click();
+  const code = await requestUiOtpCode(page, CUSTOMER_PHONE, () =>
+    page.getByRole('button', { name: 'دریافت کد تأیید' }).click()
+  );
 
   // The server really issued a 6-digit booking_verification OTP
   await expect(page.getByText('کد ۶ رقمی به شماره')).toBeVisible({ timeout: 15000 });
@@ -111,7 +104,9 @@ test('customer completes a REAL guest booking through the wizard (OTP grant, no 
   // Step 3: identity + phone → REAL server OTP request
   await page.getByLabel('نام و نام خانوادگی').fill('کاربر سفر رزرو');
   await page.getByLabel('شماره موبایل').fill(COMPLETION_PHONE);
-  await page.getByRole('button', { name: 'دریافت کد تأیید' }).click();
+  const code = await requestUiOtpCode(page, COMPLETION_PHONE, () =>
+    page.getByRole('button', { name: 'دریافت کد تأیید' }).click()
+  );
   await expect(page.getByText('کد ۶ رقمی به شماره')).toBeVisible({ timeout: 15000 });
 
   // Real OTP, real grant issuance (Phase 08 contract)
