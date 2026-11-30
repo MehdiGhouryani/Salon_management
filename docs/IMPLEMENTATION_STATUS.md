@@ -10,8 +10,8 @@
 وضعیت روز یا گواهی انتشار Production تفسیر شوند.
 
 - **شاخه:** main؛ تغییرات مسیر فعلی مستقیماً روی همین شاخه ثبت می‌شوند.
-- **آخرین commit در زمان این بازبینی:** 5555467 — اتصال Overview به آمار و سالن‌های واقعی Production، همراه با refactor مودال‌ها و routeهای سالن.
-- **CI:** [Run 46487716470](https://github.com/MehdiGhouryani/Salon_management/actions/runs/46487716470) — هر پنج job موفق: typecheck/unit، build/audit، HTTP integration، PostgreSQL و Browser E2E.
+- **آخرین تغییر کد/معماری:** `23d0d13` — تفکیک routeهای مدیریت سالن و کاربران؛ فایل اصلی `admin.ts` از ۵۶۵ به ۲۱۵ خط کاهش یافت. در commit `d696b61` نیز routeهای پشتیبانی و تنظیمات اتصال جدا شدند. منطق endpointهای منتقل‌شده بدون بازنویسی حفظ شد.
+- **CI:** [Run 46492999784](https://github.com/MehdiGhouryani/Salon_management/actions/runs/46492999784) — هر پنج job موفق: typecheck/unit، build/audit، HTTP integration، PostgreSQL و Browser E2E؛ اجرای مرورگر ۱۸ تست موفق داشت. تست‌های OTP رابط کاربری اکنون پیش از خواندن کد mock، پاسخ واقعی endpoint ارسال را انتظار می‌کشند.
 - **دیتابیس:** PostgreSQL 16؛ migrations 001 تا 011.
 - **قابلیت‌های server-backed:** احراز هویت و نشست، RBAC/tenant isolation، ویترین و رزرو، عملیات اصلی سالن، مدیریت سالن و کاربر، ممیزی، تیکت پشتیبانی، تنظیمات اتصال و منطق پرداخت اشتراک.
 - **مواردی که هنوز نیاز به تکمیل/تأیید دارند:** آمار تحویل SMS و تعداد تیکت‌ها، ارسال زنده SMS، تأیید عملی زرین‌پال، صف و عملیات bulk SMS، درصد CPU و سنجه‌های Redis/WebSocket و لاگ زنده، API فایروال و نشست سراسری، Docker/Staging، Backup/restore و بررسی دستی دسترس‌پذیری.
