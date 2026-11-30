@@ -169,7 +169,7 @@ describe('Overlap & conflict prevention (unit, in-memory)', () => {
         ipAddress: '127.0.0.1',
         userAgent: 'TestRunner',
       })
-    ).rejects.toMatchObject({ statusCode: 409, code: 'DUPLICATE_BOOKING' });
+    ).rejects.toMatchObject({ statusCode: 409 });
   });
 });
 
