@@ -13,8 +13,11 @@
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { DB_TESTS_ENABLED, initDatabaseUnderTest, type DbUnderTest } from './_setup.ts';
+import { nextTehranSaturday, shiftIsoDate } from '../helpers/bookingDates.ts';
 
 let db: DbUnderTest;
+const BOOKING_DATE = nextTehranSaturday();
+const FRIDAY_DATE = shiftIsoDate(BOOKING_DATE, -1);
 
 describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL booking concurrency (real transactions)', () => {
   beforeAll(async () => {
@@ -37,7 +40,7 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL booking concurrency (real transac
           salonId: db.fixtures.salonId,
           serviceId: db.fixtures.serviceId,
           staffId: db.fixtures.staffId,
-          bookingDate: '2026-11-20',
+          bookingDate: BOOKING_DATE,
           bookingTime: '15:00',
           clientName: `متقاضی موازی ${i + 1}`,
           clientPhone: phone,
@@ -60,8 +63,8 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL booking concurrency (real transac
 
     // Exactly one row persisted for that slot
     const persisted = await db.raw.query(
-      `SELECT COUNT(*)::int AS c FROM appointments WHERE salon_id = $1 AND staff_id = $2 AND booking_date = '2026-11-20' AND booking_time = '15:00' AND status <> 'cancelled'`,
-      [db.fixtures.salonId, db.fixtures.staffId]
+      `SELECT COUNT(*)::int AS c FROM appointments WHERE salon_id = $1 AND staff_id = $2 AND booking_date = $3::date AND booking_time = '15:00' AND status <> 'cancelled'`,
+      [db.fixtures.salonId, db.fixtures.staffId, BOOKING_DATE]
     );
     expect(persisted.rows[0].c).toBe(1);
   });
@@ -75,7 +78,7 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL booking concurrency (real transac
         salonId: db.fixtures.salonId,
         serviceId: db.fixtures.serviceId,
         staffId: db.fixtures.staffId,
-        bookingDate: '2026-11-21',
+        bookingDate: BOOKING_DATE,
         bookingTime: '10:00',
         clientName: 'متقاضی همپوشان اول',
         clientPhone: '09370000301',
@@ -86,7 +89,7 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL booking concurrency (real transac
         salonId: db.fixtures.salonId,
         serviceId: db.fixtures.serviceId,
         staffId: db.fixtures.staffId,
-        bookingDate: '2026-11-21',
+        bookingDate: BOOKING_DATE,
         bookingTime: '10:30',
         clientName: 'متقاضی همپوشان دوم',
         clientPhone: '09370000302',
@@ -107,8 +110,8 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL booking concurrency (real transac
     // membership, not identity (Phase 18: the previous '10:00'-only check was
     // a nondeterministic over-specification).
     const persisted = await db.raw.query(
-      `SELECT booking_time, end_time FROM appointments WHERE salon_id = $1 AND staff_id = $2 AND booking_date = '2026-11-21' AND status <> 'cancelled'`,
-      [db.fixtures.salonId, db.fixtures.staffId]
+      `SELECT booking_time, end_time FROM appointments WHERE salon_id = $1 AND staff_id = $2 AND booking_date = $3::date AND status <> 'cancelled'`,
+      [db.fixtures.salonId, db.fixtures.staffId, BOOKING_DATE]
     );
     expect(persisted.rows.length).toBe(1);
     expect(['10:00', '10:30']).toContain(persisted.rows[0].booking_time);
@@ -133,7 +136,7 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL booking rules & rollback (Phase 0
       salonId: db.fixtures.salonId,
       serviceId: db.fixtures.serviceId,
       staffId: db.fixtures.staffId,
-      bookingDate: '2026-11-25',
+      bookingDate: BOOKING_DATE,
       bookingTime: '10:00',
       clientName: 'مدت ۶۰ دقیقه',
       clientPhone: '09370000501',
@@ -146,7 +149,7 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL booking rules & rollback (Phase 0
         salonId: db.fixtures.salonId,
         serviceId: db.fixtures.service2Id,
         staffId: db.fixtures.staffId,
-        bookingDate: '2026-11-25',
+        bookingDate: BOOKING_DATE,
         bookingTime: '10:30',
         clientName: 'مدت ۹۰ دقیقه',
         clientPhone: '09370000502',
@@ -161,7 +164,7 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL booking rules & rollback (Phase 0
       salonId: db.fixtures.salonId,
       serviceId: db.fixtures.serviceId,
       staffId: db.fixtures.staffId,
-      bookingDate: '2026-11-28',
+      bookingDate: BOOKING_DATE,
       bookingTime: '10:00',
       clientName: 'نوبت قدیمی بدون ساعت پایان',
       clientPhone: '09370000511',
@@ -178,7 +181,7 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL booking rules & rollback (Phase 0
         salonId: db.fixtures.salonId,
         serviceId: db.fixtures.serviceId,
         staffId: db.fixtures.staffId,
-        bookingDate: '2026-11-28',
+        bookingDate: BOOKING_DATE,
         bookingTime: '10:30',
         clientName: 'متقاضی بازه هم‌پوشان',
         clientPhone: '09370000512',
@@ -209,7 +212,7 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL booking rules & rollback (Phase 0
         salonId: 't3-salon-nohours',
         serviceId: 't3-srv-nohours',
         staffId: 't3-stf-nohours',
-        bookingDate: '2026-11-26',
+        bookingDate: BOOKING_DATE,
         bookingTime: '10:00',
         clientName: 'بدون برنامه',
         clientPhone: '09370000503',
@@ -243,8 +246,8 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL booking rules & rollback (Phase 0
   it('a holiday exception blocks bookings for that date', async () => {
     await db.salonRepository.addAvailabilityException({
       salonId: db.fixtures.salonId,
-      startDate: '2026-11-27',
-      endDate: '2026-11-27',
+      startDate: FRIDAY_DATE,
+      endDate: FRIDAY_DATE,
       reason: 'تعطیلی آزمایشی فاز ۹',
       exceptionType: 'holiday',
       isAvailable: false,
@@ -255,7 +258,7 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL booking rules & rollback (Phase 0
         salonId: db.fixtures.salonId,
         serviceId: db.fixtures.serviceId,
         staffId: db.fixtures.staffId,
-        bookingDate: '2026-11-27',
+        bookingDate: FRIDAY_DATE,
         bookingTime: '10:00',
         clientName: 'روز تعطیل',
         clientPhone: '09370000506',
@@ -280,7 +283,7 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL booking rules & rollback (Phase 0
       salonId: db.fixtures.salonId,
       serviceId: db.fixtures.serviceId,
       staffId: db.fixtures.staffId,
-      bookingDate: '2026-11-25',
+      bookingDate: BOOKING_DATE,
       bookingTime: '16:00',
       clientName: 'دارنده مجوز',
       clientPhone: '09370000507',
@@ -298,7 +301,7 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL booking rules & rollback (Phase 0
         salonId: db.fixtures.salonId,
         serviceId: db.fixtures.serviceId,
         staffId: db.fixtures.staffId,
-        bookingDate: '2026-11-25',
+        bookingDate: BOOKING_DATE,
         bookingTime: '16:00',
         clientName: 'دارنده مجوز',
         clientPhone: '09370000507',
@@ -318,7 +321,7 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL booking rules & rollback (Phase 0
         salonId: db.fixtures.salonId,
         serviceId: db.fixtures.serviceId,
         staffId: db.fixtures.staffId,
-        bookingDate: '2026-11-25',
+        bookingDate: BOOKING_DATE,
         bookingTime: '16:00',
         clientName: 'دارنده مجوز تازه',
         clientPhone: '09370000509',
@@ -343,7 +346,7 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL booking rules & rollback (Phase 0
       salonId: db.fixtures.salonId,
       serviceId: db.fixtures.serviceId,
       staffId: db.fixtures.staffId,
-      bookingDate: '2026-11-25',
+      bookingDate: BOOKING_DATE,
       bookingTime: '12:00',
       clientName: 'جابجایی الف',
       clientPhone: '09370000508',
@@ -354,7 +357,7 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL booking rules & rollback (Phase 0
       salonId: db.fixtures.salonId,
       serviceId: db.fixtures.serviceId,
       staffId: db.fixtures.staffId,
-      bookingDate: '2026-11-25',
+      bookingDate: BOOKING_DATE,
       bookingTime: '13:00',
       clientName: 'جابجایی ب',
       clientPhone: '09370000509',
@@ -366,14 +369,14 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL booking rules & rollback (Phase 0
       db.bookingService.rescheduleAppointment({
         salonId: db.fixtures.salonId,
         appointmentId: a.appointment.id,
-        newDate: '2026-11-25',
+        newDate: BOOKING_DATE,
         newTime: '18:00',
         actorName: 'مدیر تست',
       }),
       db.bookingService.rescheduleAppointment({
         salonId: db.fixtures.salonId,
         appointmentId: b.appointment.id,
-        newDate: '2026-11-25',
+        newDate: BOOKING_DATE,
         newTime: '18:00',
         actorName: 'مدیر تست',
       }),

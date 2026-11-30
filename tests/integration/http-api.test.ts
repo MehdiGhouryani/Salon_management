@@ -24,6 +24,9 @@ import { bookingGrantService } from '../../server/services/auth/bookingGrantServ
 import { salonRepository } from '../../server/repositories/salonRepository.ts';
 import { appointmentRepository } from '../../server/repositories/appointmentRepository.ts';
 import { staffRepository } from '../../server/repositories/staffRepository.ts';
+import { nextTehranSaturday } from '../helpers/bookingDates.ts';
+
+const BOOKING_DATE = nextTehranSaturday();
 
 let server: http.Server;
 let baseUrl: string;
@@ -466,7 +469,7 @@ describe('Public routes & error contracts over HTTP (integration)', () => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-NobatAra-Client': 'test' },
       body: JSON.stringify({
-        salonId: 'sal-101', serviceId: 'srv-101', bookingDate: '2026-11-20',
+        salonId: 'sal-101', serviceId: 'srv-101', bookingDate: BOOKING_DATE,
         bookingTime: '10:00', clientName: 'مهمان', clientPhone: '09120001111',
       }),
     });
@@ -490,7 +493,7 @@ describe('Public routes & error contracts over HTTP (integration)', () => {
       salonId: 'sal-101',
       serviceId: 'srv-101',
       staffId: 'stf-101',
-      bookingDate: '2026-11-21',
+      bookingDate: BOOKING_DATE,
       bookingTime: '09:30',
       clientName: 'قربانی ریسک R1',
       clientPhone: '09370001122',
@@ -516,7 +519,7 @@ describe('Public routes & error contracts over HTTP (integration)', () => {
       salonId: 'sal-101',
       serviceId: 'srv-101',
       staffId: 'stf-101',
-      bookingDate: '2026-11-21',
+      bookingDate: BOOKING_DATE,
       bookingTime: '12:30',
       clientName: 'مالک نوبت',
       clientPhone: '09370001233',
@@ -547,7 +550,7 @@ describe('Public routes & error contracts over HTTP (integration)', () => {
       salonId: 'sal-101',
       serviceId: 'srv-101',
       staffId: 'stf-101',
-      bookingDate: '2026-11-21',
+      bookingDate: BOOKING_DATE,
       bookingTime: '15:30',
       clientName: 'آنتریپ کد',
       clientPhone: '09370001344',
@@ -645,7 +648,7 @@ describe('Guest booking grant flow (Phase 08, integration)', () => {
     salonId: 'sal-101',
     serviceId: 'srv-104',
     staffId: 'stf-102',
-    bookingDate: '2026-11-21',
+    bookingDate: BOOKING_DATE,
     bookingTime: '14:00',
     clientName: 'مشتری مهمان',
     clientPhone: GUEST_PHONE,
@@ -902,7 +905,7 @@ describe('Booking policy via HTTP (Phase 09)', () => {
       },
       body: JSON.stringify({
         salonId: 'sal-101', serviceId: 'srv-101', staffId: 'stf-102',
-        bookingDate: '2026-11-28', bookingTime: '10:00',
+        bookingDate: BOOKING_DATE, bookingTime: '10:00',
         clientName: 'تست صلاحیت', clientPhone: phone,
       }),
     });
@@ -916,7 +919,7 @@ describe('Booking policy via HTTP (Phase 09)', () => {
 
     const created = await bookingService.createBooking({
       salonId: 'sal-101', serviceId: 'srv-101', staffId: 'stf-101',
-      bookingDate: '2026-11-28', bookingTime: '17:00',
+      bookingDate: BOOKING_DATE, bookingTime: '17:00',
       clientName: 'نوبت تکمیل‌شده', clientPhone: '09367778822',
       ipAddress: '127.0.0.1', userAgent: 'policy-probe',
     });
@@ -1050,7 +1053,7 @@ describe('Phase 19 security: dev/test reset endpoints (flag ON in this suite via
       staffId: 'stf-101',
       clientName: 'دارنده مجوز آزمایشی',
       clientPhone: '09364567891',
-      bookingDate: '2026-12-01',
+      bookingDate: BOOKING_DATE,
       bookingTime: '09:00',
       price: 100000,
       status: 'confirmed',
@@ -1080,7 +1083,7 @@ describe('Phase 19 security: dev/test reset endpoints (flag ON in this suite via
       staffId: 'stf-101',
       clientName: 'مشتری واقعی‌نما',
       clientPhone: CUSTOMER_PHONE,
-      bookingDate: '2026-12-01',
+      bookingDate: BOOKING_DATE,
       bookingTime: '10:00',
       price: 100000,
       status: 'confirmed',
