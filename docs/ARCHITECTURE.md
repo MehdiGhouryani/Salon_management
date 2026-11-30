@@ -44,7 +44,7 @@
 | /api/health | liveness و readiness دیتابیس |
 | /api/auth | درخواست/تأیید OTP، نشست‌ها و ابطال نشست حساب فعلی |
 | /api/public | کشف سالن، خدمات، availability، رزرو، پیگیری و نوبت‌های مشتری |
-| /api/salon/:salonId | پروفایل، نوبت‌ها، خدمات، پرسنل، ساعات کاری، استثناها، پشتیبانی (`salonSupport.ts`) و اشتراک/checkout (`salonSubscription.ts`) |
+| /api/salon/:salonId | پروفایل و داشبورد در `salon.ts`؛ نوبت‌ها، مشتریان، خدمات، پرسنل و زمان‌بندی در child routerهای مجزا؛ پشتیبانی و اشتراک نیز در routerهای مستقل |
 | /api/admin | آمار، ممیزی و اشتراک در `admin.ts`؛ سالن‌ها در `adminSalons.ts`؛ کاربران در `adminUsers.ts`؛ پشتیبانی در `adminSupport.ts`؛ تنظیمات اتصال در `adminIntegrations.ts` (همه زیر gate واحد super-admin) |
 | /api/payments | callback درگاه که در سمت سرور اعتبارسنجی می‌شود |
 | /api/dev | ابزارهای آزمون؛ در Production وجود ندارند و در محیط غیرتولیدی نیز به opt-in صریح نیاز دارند |
@@ -115,8 +115,13 @@ OverviewView در Production از /api/admin/stats برای شمار سالن‌
 
 ## ۹. تفکیک routeهای پنل سالن
 
-فایل salon.ts مسئول profile، dashboard، appointments، services، staff، working-hours و exceptions است. دو router فرزند در همان namespace و با mergeParams نگهداری می‌شوند:
+فایل salon.ts فقط profile و dashboard را نگه می‌دارد و routerهای دامنه را mount می‌کند. تمام child routerها با `mergeParams: true` در همان namespace اجرا می‌شوند و از CSRF و gate عضویت tenant در router والد ارث می‌برند:
 
+- salonAppointments.ts: فهرست/جزئیات نوبت، نوبت حضوری و تغییر وضعیت.
+- salonCustomers.ts: فهرست مشتریان، پروفایل و عملیات مربوط به مشتری.
+- salonServices.ts: فهرست و مدیریت خدمات.
+- salonStaff.ts: فهرست، ایجاد و مدیریت پرسنل.
+- salonSchedule.ts: ساعات کاری و استثناهای زمان‌بندی.
 - salonSupport.ts: فهرست تیکت‌های همان سالن، ایجاد تیکت و پاسخ.
 - salonSubscription.ts: خلاصه اشتراک و شروع checkout زرین‌پال.
 

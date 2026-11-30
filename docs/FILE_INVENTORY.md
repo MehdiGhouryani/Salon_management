@@ -62,7 +62,12 @@
 
 ## 5A. Salon API Route Modules
 
-| `server/routes/salon.ts` | Tenant operations: profile, appointments, services, staff, hours and exceptions | Parent router applies CSRF + tenant membership; support and subscription routes are mounted from separate child routers |
+| `server/routes/salon.ts` | Tenant profile and dashboard plus protected child-router mounting | Parent applies CSRF and tenant membership gates before dispatching any salon operation |
+| `server/routes/salonAppointments.ts` | Salon appointment listing/details, walk-in creation, and appointment status operations | Child router with `mergeParams`; parent tenant/CSRF gates and endpoint permissions retained |
+| `server/routes/salonCustomers.ts` | Salon customer directory, profiles, and customer-related records | Child router with `mergeParams`; parent tenant/CSRF gates and endpoint permissions retained |
+| `server/routes/salonServices.ts` | Salon service listing and service CRUD | Child router with `mergeParams`; parent tenant/CSRF gates and endpoint permissions retained |
+| `server/routes/salonStaff.ts` | Salon staff listing, creation, updates, and staff access operations | Child router with `mergeParams`; parent tenant/CSRF gates and endpoint permissions retained |
+| `server/routes/salonSchedule.ts` | Salon working-hours and schedule exception operations | Child router with `mergeParams`; parent tenant/CSRF gates and endpoint permissions retained |
 | `server/routes/salonSupport.ts` | Salon-owned ticket list, creation and replies | Child router under `/api/salon/:salonId/support/*`; owner/manager permission and tenant scoping |
 | `server/routes/salonSubscription.ts` | Salon subscription summary and checkout | Child router under `/api/salon/:salonId/subscription*`; owner/manager permission and checkout rate limit |
 
