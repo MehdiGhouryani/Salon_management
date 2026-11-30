@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useAdmin } from '../../context/AdminContext';
 import { useAdminOps } from '../../hooks/useAdminOps';
+import type { Salon } from '../../types/admin';
 import { toPersianDigits, formatCurrency, formatNumber } from '../../utils/formatters';
 import { EmptyState } from '../ui/EmptyState';
 
@@ -70,6 +71,7 @@ export const OverviewView: React.FC = () => {
     tickets,
     metrics,
     approveSalon,
+    addToast,
     setActiveTab,
     setInspectedSalon,
     isDemoMode,
@@ -80,23 +82,50 @@ export const OverviewView: React.FC = () => {
   const adminOps = useAdminOps(!isDemoMode);
   const platform = adminOps.stats;
 
-  useEffect(() => {
-    if (!isDemoMode && adminOps.error) {
-      // Errors stay visible via the error banner below; nothing is swallowed.
+  const demoActiveSalons = salons.filter((salon) => salon.status === 'active');
+  const demoPendingSalons = salons.filter((salon) => salon.status === 'pending');
+  const demoTrialSalons = salons.filter((salon) => salon.status === 'trial');
+
+  // Production uses only API-backed data; the Context arrays remain Demo fixtures.
+  const pendingSalons = isDemoMode
+    ? demoPendingSalons
+    : adminOps.salons.filter((salon) => salon.status === 'pending');
+  const totalSalonCount = isDemoMode ? salons.length : platform?.totalSalons ?? null;
+  const activeSalonCount = isDemoMode ? demoActiveSalons.length : platform?.activeSalons ?? null;
+  const pendingSalonCount = isDemoMode ? demoPendingSalons.length : platform?.pendingSalons ?? null;
+  const totalAppointments = isDemoMode
+    ? salons.reduce((acc, salon) => acc + salon.totalAppointments, 0)
+    : platform?.totalAppointments ?? null;
+  const totalMonthlyRevenue = isDemoMode
+    ? salons.reduce((acc, salon) => acc + salon.monthlyRevenue, 0)
+    : null;
+  const totalStaff = isDemoMode
+    ? salons.reduce((acc, salon) => acc + salon.activeStaffCount, 0)
+    : null;
+
+  const deliveredMessages = isDemoMode ? messages.filter((message) => message.status === 'delivered').length : null;
+  const failedMessages = isDemoMode ? messages.filter((message) => message.status === 'failed' || message.status === 'retrying').length : null;
+  const openTickets = isDemoMode ? tickets.filter((ticket) => ticket.status === 'open' || ticket.status === 'in_progress').length : null;
+
+  const approvePendingSalon = async (salonId: string) => {
+    if (isDemoMode) {
+      await approveSalon(salonId);
+      return;
     }
-  }, [adminOps.error, isDemoMode]);
+    const succeeded = await adminOps.changeSalonStatus(
+      salonId,
+      'active',
+      'تأیید مدارک و فعال‌سازی سالن از نمای کلی مدیریت'
+    );
+    if (succeeded) {
+      addToast({ type: 'success', title: 'سالن تأیید و فعال شد' });
+    }
+  };
 
-  const activeSalons = platform ? Array.from({ length: platform.activeSalons }, () => salons[0]).filter(Boolean) : salons.filter((s) => s.status === 'active');
-  const pendingSalons = salons.filter((s) => s.status === 'pending');
-  const trialSalons = salons.filter((s) => s.status === 'trial');
-
-  const totalMonthlyRevenue = salons.reduce((acc, s) => acc + s.monthlyRevenue, 0);
-  const totalAppointments = salons.reduce((acc, s) => acc + s.totalAppointments, 0);
-  const totalStaff = salons.reduce((acc, s) => acc + s.activeStaffCount, 0);
-
-  const deliveredMessages = messages.filter((m) => m.status === 'delivered').length;
-  const failedMessages = messages.filter((m) => m.status === 'failed' || m.status === 'retrying').length;
-  const openTickets = tickets.filter((t) => t.status === 'open' || t.status === 'in_progress').length;
+  const retryOverview = () => {
+    void adminOps.loadStats();
+    void adminOps.loadSalons();
+  };
 
   const points = SAMPLE_SERIES[timeRange];
   const axisMax = roundedAxisMax(Math.max(...points.map((p) => p.revenue)));
@@ -106,10 +135,23 @@ export const OverviewView: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* The one finding of the screen: what is waiting for a decision. */}
+      {!isDemoMode && (adminOps.error || adminOps.salonsError) && (
+        <div role="alert" className="rounded-xl border border-[var(--status-error-border)] bg-[var(--status-error-bg)] px-3 py-2 text-xs text-[var(--status-error)] flex flex-wrap items-center justify-between gap-3">
+          <span>{adminOps.error || adminOps.salonsError}</span>
+          <button type="button" onClick={retryOverview} className="font-semibold underline underline-offset-2">تلاش دوباره</button>
+        </div>
+      )}
+
       <p className="text-sm text-text-muted">
-        {pendingSalons.length > 0
-          ? `${toPersianDigits(pendingSalons.length)} سالن منتظر تأیید مدارک است. تا تأیید، پیامک فعال‌سازی ارسال نمی‌شود.`
-          : `هیچ سالنی منتظر تأیید نیست. ${toPersianDigits(activeSalons.length)} سالن فعال در شبکه است.`}
+        {isDemoMode
+          ? demoPendingSalons.length > 0
+            ? `${toPersianDigits(demoPendingSalons.length)} سالن منتظر تأیید مدارک است. تا تأیید، پیامک فعال‌سازی ارسال نمی‌شود.`
+            : `هیچ سالنی منتظر تأیید نیست. ${toPersianDigits(demoActiveSalons.length)} سالن فعال در شبکه است.`
+          : platform
+            ? pendingSalonCount
+              ? `${toPersianDigits(pendingSalonCount)} سالن منتظر تصمیم است؛ ${toPersianDigits(activeSalonCount || 0)} سالن فعال در شبکه است.`
+              : `هیچ سالن منتظر تصمیم نیست؛ ${toPersianDigits(activeSalonCount || 0)} سالن فعال در شبکه است.`
+            : 'در حال دریافت آمار واقعی پلتفرم…'}
       </p>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
@@ -123,8 +165,8 @@ export const OverviewView: React.FC = () => {
               سالن‌های منتظر تصمیم
             </h2>
             <div className="flex items-center gap-3 text-xs text-text-muted tabular-nums">
-              <span>{toPersianDigits(pendingSalons.length)} مورد</span>
-              {salons.length > 0 && (
+              <span>{toPersianDigits(pendingSalonCount ?? pendingSalons.length)} مورد</span>
+              {(isDemoMode ? salons.length : totalSalonCount || 0) > 0 && (
                 <button
                   onClick={() => setActiveTab('businesses')}
                   className="font-semibold text-text-main hover:underline cursor-pointer"
@@ -135,7 +177,16 @@ export const OverviewView: React.FC = () => {
             </div>
           </div>
 
-          {pendingSalons.length === 0 ? (
+          {!isDemoMode && adminOps.salonsLoading && pendingSalons.length === 0 ? (
+            <p role="status" aria-live="polite" className="py-8 text-center text-xs text-text-muted">در حال دریافت فهرست سالن‌های منتظر تصمیم…</p>
+          ) : !isDemoMode && adminOps.salonsError && pendingSalons.length === 0 ? (
+            <EmptyState
+              className="mt-4"
+              title="فهرست سالن‌های منتظر تصمیم دریافت نشد"
+              description={adminOps.salonsError}
+              action={{ label: 'تلاش دوباره', onClick: retryOverview }}
+            />
+          ) : pendingSalons.length === 0 ? (
             <EmptyState
               className="mt-4"
               title="هیچ سالنی منتظر تأیید نیست"
@@ -157,21 +208,21 @@ export const OverviewView: React.FC = () => {
                         {salon.city} · مدیر: {salon.ownerName}
                       </p>
                       <p className="text-xs text-text-secondary mt-2 leading-relaxed">
-                        {salon.notes || 'مدارک صنفی ارسال شده است.'}
+                        {isDemoMode && salon.notes ? salon.notes : 'در انتظار بررسی و تأیید مدیر پلتفرم.'}
                       </p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <button
                         onClick={() => {
                           setActiveTab('businesses');
-                          setInspectedSalon(salon);
+                          if (isDemoMode) setInspectedSalon(salon as Salon);
                         }}
                         className="px-3 py-1.5 text-xs font-semibold text-text-muted hover:text-text-main cursor-pointer transition-colors"
                       >
                         جزئیات
                       </button>
                       <button
-                        onClick={() => approveSalon(salon.id)}
+                        onClick={() => void approvePendingSalon(salon.id)}
                         className="px-3 py-1.5 text-xs font-semibold text-text-main border border-border-strong rounded-lg hover:bg-subsurface cursor-pointer transition-colors"
                       >
                         تأیید سالن
@@ -198,29 +249,45 @@ export const OverviewView: React.FC = () => {
           <dl className="divide-y divide-border-subtle">
             <div className="px-5 py-4">
               <dt className="text-xs text-text-muted">سالن‌های شبکه</dt>
-              <dd className="mt-1 text-2xl font-semibold text-text-main tabular-nums">{toPersianDigits(salons.length)}</dd>
+              <dd className="mt-1 text-2xl font-semibold text-text-main tabular-nums">
+                {totalSalonCount === null ? '—' : toPersianDigits(totalSalonCount)}
+              </dd>
               <dd className="mt-1 text-xs text-text-muted tabular-nums">
-                {toPersianDigits(activeSalons.length)} فعال · {toPersianDigits(pendingSalons.length)} در انتظار · {toPersianDigits(trialSalons.length)} آزمایشی
+                {activeSalonCount === null ? 'در حال دریافت…' : `${toPersianDigits(activeSalonCount)} فعال · ${toPersianDigits(pendingSalonCount ?? 0)} در انتظار`}
+                {isDemoMode && ` · ${toPersianDigits(demoTrialSalons.length)} آزمایشی`}
               </dd>
             </div>
             <div className="px-5 py-4">
               <dt className="text-xs text-text-muted">گردش ماهانه‌ی سالن‌ها</dt>
               <dd className="mt-1 text-2xl font-semibold text-text-main tabular-nums whitespace-nowrap">
-                {formatCurrency(totalMonthlyRevenue, 'toman')}
+                {totalMonthlyRevenue === null ? '—' : formatCurrency(totalMonthlyRevenue, 'toman')}
               </dd>
+              {!isDemoMode && <dd className="mt-1 text-xs text-text-muted">گزارش تجمیعی درآمد کل شبکه هنوز API ندارد.</dd>}
             </div>
             <div className="px-5 py-4">
               <dt className="text-xs text-text-muted">نوبت‌های رزرو شده</dt>
-              <dd className="mt-1 text-2xl font-semibold text-text-main tabular-nums">{formatNumber(totalAppointments)}</dd>
-              <dd className="mt-1 text-xs text-text-muted tabular-nums">{toPersianDigits(totalStaff)} متخصص فعال</dd>
-            </div>
-            <div className="px-5 py-4">
-              <dt className="text-xs text-text-muted">پیامک‌های تحویل‌شده</dt>
-              <dd className="mt-1 text-2xl font-semibold text-text-main tabular-nums">{toPersianDigits(deliveredMessages)}</dd>
+              <dd className="mt-1 text-2xl font-semibold text-text-main tabular-nums">
+                {totalAppointments === null ? '—' : formatNumber(totalAppointments)}
+              </dd>
               <dd className="mt-1 text-xs text-text-muted tabular-nums">
-                {toPersianDigits(failedMessages)} باز ارسال · {toPersianDigits(openTickets)} تیکت باز
+                {totalStaff === null ? 'گزارش تجمیعی پرسنل هنوز API ندارد.' : `${toPersianDigits(totalStaff)} متخصص فعال`}
               </dd>
             </div>
+            {isDemoMode ? (
+              <div className="px-5 py-4">
+                <dt className="text-xs text-text-muted">پیامک‌های تحویل‌شده</dt>
+                <dd className="mt-1 text-2xl font-semibold text-text-main tabular-nums">{toPersianDigits(deliveredMessages || 0)}</dd>
+                <dd className="mt-1 text-xs text-text-muted tabular-nums">
+                  {toPersianDigits(failedMessages || 0)} باز ارسال · {toPersianDigits(openTickets || 0)} تیکت باز
+                </dd>
+              </div>
+            ) : (
+              <div className="px-5 py-4">
+                <dt className="text-xs text-text-muted">گزارش پیامک و پشتیبانی</dt>
+                <dd className="mt-1 text-sm font-semibold text-text-main">دادهٔ تجمیعی متصل نیست</dd>
+                <dd className="mt-1 text-xs text-text-muted">صف تحویل پیامک و تعداد تیکت‌ها از این داشبورد خوانده نمی‌شود.</dd>
+              </div>
+            )}
           </dl>
         </section>
       </div>
