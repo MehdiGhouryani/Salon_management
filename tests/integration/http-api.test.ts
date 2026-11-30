@@ -172,6 +172,31 @@ describe('Admin API security & RBAC over HTTP (integration)', () => {
     expect(typeof data.platform.totalUsers === 'number').toBe(true);
   });
 
+  it('exposes real runtime metrics only to an authenticated super admin', async () => {
+    const anonymous = await fetch(`${baseUrl}/api/admin/operations/metrics`);
+    expect(anonymous.status).toBe(401);
+
+    const regularUser = await fetch(`${baseUrl}/api/admin/operations/metrics`, {
+      headers: { Authorization: `Bearer ${regUserToken}` },
+    });
+    expect(regularUser.status).toBe(403);
+
+    const response = await fetch(`${baseUrl}/api/admin/operations/metrics`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    expect(response.status).toBe(200);
+    const data = await response.json();
+    expect(data.success).toBe(true);
+    expect(data.process.uptimeSeconds).toBeGreaterThanOrEqual(0);
+    expect(data.process.memoryBytes.rss).toBeGreaterThan(0);
+    expect(data.process.memoryBytes.heapUsed).toBeGreaterThan(0);
+    expect(data.system.memoryBytes.total).toBeGreaterThan(0);
+    expect(data.system.memoryBytes.free).toBeGreaterThan(0);
+    expect(data.system.loadAverage).toHaveLength(3);
+    expect(['connected', 'unreachable', 'not_configured']).toContain(data.database.status);
+    expect(data.database).not.toHaveProperty('error');
+  });
+
   it('Status change without compulsory reason is rejected with 400', async () => {
     const res = await fetch(`${baseUrl}/api/admin/salons/sal-101/status`, {
       method: 'PUT',

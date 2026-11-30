@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
   Database,
@@ -10,10 +10,63 @@ import {
 } from 'lucide-react';
 import { useAdmin } from '../../context/AdminContext';
 import { toPersianDigits } from '../../utils/formatters';
+import { api, ApiError } from '../../api/client';
+
+interface OperationsMetricsResponse {
+  success: boolean;
+  checkedAt: string;
+  process: {
+    uptimeSeconds: number;
+    nodeVersion: string;
+    memoryBytes: { rss: number; heapUsed: number; heapTotal: number; external: number };
+  };
+  system: {
+    platform: string;
+    architecture: string;
+    uptimeSeconds: number;
+    memoryBytes: { total: number; free: number };
+    loadAverage: number[];
+  };
+  database: { status: 'connected' | 'unreachable' | 'not_configured'; latencyMs: number | null };
+}
+
+const formatMegabytes = (bytes: number): string =>
+  `${toPersianDigits(Math.round(bytes / (1024 * 1024)))} مگابایت`;
+
+const formatUptime = (seconds: number): string => {
+  const days = Math.floor(seconds / 86_400);
+  const hours = Math.floor((seconds % 86_400) / 3_600);
+  const minutes = Math.floor((seconds % 3_600) / 60);
+  return [
+    days > 0 ? `${toPersianDigits(days)} روز` : '',
+    hours > 0 ? `${toPersianDigits(hours)} ساعت` : '',
+    `${toPersianDigits(minutes)} دقیقه`,
+  ].filter(Boolean).join(' و ');
+};
 
 export const OperationsView: React.FC = () => {
   const { metrics, isDemoMode, runSystemDiagnostic } = useAdmin();
   const [logFilter, setLogFilter] = useState<'all' | 'error' | 'cron'>('all');
+  const [serverMetrics, setServerMetrics] = useState<OperationsMetricsResponse | null>(null);
+  const [metricsLoading, setMetricsLoading] = useState(false);
+  const [metricsError, setMetricsError] = useState('');
+
+  const loadServerMetrics = useCallback(async () => {
+    setMetricsLoading(true);
+    setMetricsError('');
+    try {
+      const data = await api.get<OperationsMetricsResponse>('/api/admin/operations/metrics');
+      setServerMetrics(data);
+    } catch (err) {
+      setMetricsError(err instanceof ApiError ? err.message : 'دریافت شاخص‌های واقعی سرور ناموفق بود.');
+    } finally {
+      setMetricsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isDemoMode) void loadServerMetrics();
+  }, [isDemoMode, loadServerMetrics]);
 
   const simulatedLogs = [
     { time: '12:51:02', level: 'info', msg: '[POSTGRES] استخر اتصال دیتابیس پایدار: ۴۸ فعال، ۱۲ آماده.' },
@@ -175,11 +228,70 @@ export const OperationsView: React.FC = () => {
 
         </>
       ) : (
-        <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 space-y-2">
-          <h3 className="text-sm font-semibold text-[var(--text-primary)]">پایش منابع هنوز متصل نشده است</h3>
-          <p className="text-xs leading-6 text-[var(--text-secondary)]">
-            آمار منابع و لاگ زنده در محیط Production نمایش داده نمی‌شود تا دادهٔ نمونه با وضعیت واقعی اشتباه نشود. برای بررسی وضعیت فعلی سرویس و دیتابیس از «تست سلامت سیستم» استفاده کنید.
-          </p>
+        <div className="space-y-4">
+          {metricsLoading && !serverMetrics && (
+            <p role="status" aria-live="polite" className="text-xs text-[var(--text-secondary)]">در حال دریافت شاخص‌های واقعی فرایند و سرور…</p>
+          )}
+          {metricsError && (
+            <div role="alert" className="rounded-xl border border-[var(--status-error-border)] bg-[var(--status-error-bg)] px-3 py-2 text-xs text-[var(--status-error)] flex items-center justify-between gap-3">
+              <span>{metricsError}</span>
+              <button type="button" onClick={() => void loadServerMetrics()} disabled={metricsLoading} className="font-semibold underline underline-offset-2 disabled:opacity-50">
+                تلاش دوباره
+              </button>
+            </div>
+          )}
+          {serverMetrics && (
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 text-xs">
+                <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-1">
+                  <span className="text-[var(--text-secondary)]">مدت اجرای فرایند</span>
+                  <p className="text-xl font-bold text-[var(--text-primary)]">{formatUptime(serverMetrics.process.uptimeSeconds)}</p>
+                  <span className="text-[11px] text-[var(--text-muted)]">Node.js {serverMetrics.process.nodeVersion}</span>
+                </div>
+                <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-1">
+                  <span className="text-[var(--text-secondary)]">حافظهٔ فرایند (RSS)</span>
+                  <p className="text-xl font-bold text-[var(--text-primary)]">{formatMegabytes(serverMetrics.process.memoryBytes.rss)}</p>
+                  <span className="text-[11px] text-[var(--text-muted)]">Heap: {formatMegabytes(serverMetrics.process.memoryBytes.heapUsed)} از {formatMegabytes(serverMetrics.process.memoryBytes.heapTotal)}</span>
+                </div>
+                <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-1">
+                  <span className="text-[var(--text-secondary)]">حافظهٔ آزاد سیستم</span>
+                  <p className="text-xl font-bold text-[var(--text-primary)]">{formatMegabytes(serverMetrics.system.memoryBytes.free)}</p>
+                  <span className="text-[11px] text-[var(--text-muted)]">از {formatMegabytes(serverMetrics.system.memoryBytes.total)}</span>
+                </div>
+                <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-1">
+                  <span className="text-[var(--text-secondary)]">اتصال پایگاه‌داده</span>
+                  <p className={`text-xl font-bold ${serverMetrics.database.status === 'connected' ? 'text-[var(--status-success)]' : 'text-[var(--status-warning)]'}`}>
+                    {serverMetrics.database.status === 'connected' ? 'متصل' : serverMetrics.database.status === 'unreachable' ? 'در دسترس نیست' : 'پیکربندی نشده'}
+                  </p>
+                  <span className="text-[11px] text-[var(--text-muted)]">
+                    {serverMetrics.database.latencyMs === null ? 'بدون زمان پاسخ' : `زمان پاسخ: ${toPersianDigits(serverMetrics.database.latencyMs)} میلی‌ثانیه`}
+                  </span>
+                </div>
+              </div>
+              <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-[var(--text-primary)]">بار سیستم (Load Average)</h3>
+                  <button type="button" onClick={() => void loadServerMetrics()} disabled={metricsLoading} className="text-xs font-semibold text-[var(--brand-accent)] underline underline-offset-2 disabled:opacity-50">
+                    {metricsLoading ? 'در حال به‌روزرسانی…' : 'به‌روزرسانی'}
+                  </button>
+                </div>
+                <div className="grid grid-cols-3 gap-3 text-center">
+                  {serverMetrics.system.loadAverage.slice(0, 3).map((value, index) => (
+                    <div key={index} className="rounded-xl bg-[var(--bg-elevated)] px-2 py-3">
+                      <span className="block text-[11px] text-[var(--text-secondary)]">{['۱ دقیقه', '۵ دقیقه', '۱۵ دقیقه'][index]}</span>
+                      <strong className="mt-1 block text-base tabular-nums text-[var(--text-primary)]">{toPersianDigits(value.toFixed(2))}</strong>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  سیستم‌عامل: {serverMetrics.system.platform} · {serverMetrics.system.architecture} · آخرین بررسی: {new Date(serverMetrics.checkedAt).toLocaleTimeString('fa-IR')}
+                </p>
+              </div>
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs text-[var(--text-secondary)]">
+                Redis، صف ارسال همگانی و جریان لاگ زنده هنوز در این نسخه راه‌اندازی نشده‌اند و به‌عنوان شاخص واقعی نمایش داده نمی‌شوند.
+              </div>
+            </>
+          )}
         </div>
       )}
     </div>

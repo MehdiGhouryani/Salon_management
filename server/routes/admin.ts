@@ -1,8 +1,9 @@
 import express from 'express';
+import { arch, freemem, loadavg, platform, totalmem, uptime as systemUptime } from 'node:os';
 import { safeInternalErrorMessage } from '../middleware/errorHandler.ts';
 import type { Request, Response } from 'express';
 import { authenticateSession, requireAuth, requirePlatformRole } from '../middleware/auth.ts';
-import { withTransaction } from '../db/pool.ts';
+import { withTransaction, checkDbHealth } from '../db/pool.ts';
 import { rateLimit } from '../middleware/rateLimit.ts';
 import { auditLogRepository } from '../repositories/auditLogRepository.ts';
 import { salonRepository } from '../repositories/salonRepository.ts';
@@ -56,6 +57,59 @@ adminRouter.get('/stats', async (_req: Request, res: Response) => {
   } catch (err: any) {
     res.status(500).json({
       error: 'ADMIN_STATS_ERROR',
+      message: safeInternalErrorMessage(err),
+    });
+  }
+});
+
+/**
+ * GET /api/admin/operations/metrics
+ * Real process, host-memory and database-readiness metrics. No secrets or
+ * infrastructure internals are returned to the browser.
+ */
+adminRouter.get('/operations/metrics', async (_req: Request, res: Response): Promise<void> => {
+  try {
+    const [database, memory] = await Promise.all([
+      checkDbHealth(),
+      Promise.resolve(process.memoryUsage()),
+    ]);
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).json({
+      success: true,
+      checkedAt: new Date().toISOString(),
+      process: {
+        uptimeSeconds: Math.floor(process.uptime()),
+        nodeVersion: process.version,
+        memoryBytes: {
+          rss: memory.rss,
+          heapUsed: memory.heapUsed,
+          heapTotal: memory.heapTotal,
+          external: memory.external,
+        },
+      },
+      system: {
+        platform: platform(),
+        architecture: arch(),
+        uptimeSeconds: Math.floor(systemUptime()),
+        memoryBytes: {
+          total: totalmem(),
+          free: freemem(),
+        },
+        loadAverage: loadavg(),
+      },
+      database: {
+        status: !database.isConfigured
+          ? 'not_configured'
+          : database.isHealthy
+            ? 'connected'
+            : 'unreachable',
+        latencyMs: database.latencyMs ?? null,
+      },
+    });
+  } catch (err: any) {
+    res.status(500).json({
+      error: 'ADMIN_OPERATIONS_METRICS_ERROR',
       message: safeInternalErrorMessage(err),
     });
   }
