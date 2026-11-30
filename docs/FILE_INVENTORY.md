@@ -84,6 +84,7 @@
 | `src/components/views/BusinessesViewDrawer.tsx` | Salon detail side drawer, operational facts, and delegated status/plan/note actions | Presentational child; parent owns data and action handlers; monitoring-note writes remain disabled in Production |
 | `src/components/views/BusinessesViewModals.tsx` | Add-salon form and plan-change modal rendering | Controlled by BusinessesView; API/data mutations remain in the parent view |
 | `src/components/views/BusinessesView.tsx` | Salons management table, approval/suspension workflows | Server-backed /api/admin/salons with audited status changes |
+| `src/components/views/UsersViewModals.tsx` | Mobile user action sheet and role-edit modal | Presentational child; user selection, status/role API calls, and modal state remain in UsersView |
 | `src/components/views/UsersView.tsx` | User list, role management, 2FA toggle | Server-backed /api/admin/users with audited role/status changes |
 | `src/components/views/SubscriptionsView.tsx` | Plan tiers, pricing, B2B payment history | Reads /api/admin/subscriptions/overview and payment ledger data |
 | `src/components/views/MessagesView.tsx` | SMS dispatch queue, retry failed messages, message templates | Current queue, delivery and template content is sample/demo; live bulk dispatch API is unfinished |

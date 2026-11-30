@@ -16,11 +16,11 @@ import { Pagination } from '../common/Pagination';
 import { EmptyState } from '../ui/EmptyState';
 import { Select } from '../ui/Select';
 import { Button } from '../ui/Button';
-import { Modal } from '../ui/Modal';
 import { Badge } from '../ui/Badge';
 import { Input } from '../ui/Input';
 import { useDebounce } from '../../hooks/useDebounce';
 import { useAdminOps } from '../../hooks/useAdminOps';
+import { UsersViewModals } from './UsersViewModals';
 
 export const UsersView: React.FC = () => {
   const { serverAuth, addToast } = useAdmin();
@@ -548,92 +548,19 @@ export const UsersView: React.FC = () => {
         </div>
       )}
 
-      {/* Mobile Row Action Sheet Modal */}
-      {activeUserMenu && (
-        <Modal
-          isOpen={!!activeUserMenu}
-          onClose={() => setActiveUserMenu(null)}
-          title={`مدیریت دسترسی «${activeUserMenu.name}»`}
-          description={`${activeUserMenu.email} · ${maskPhone(activeUserMenu.phone)}`}
-          size="sm"
-        >
-          <div className="space-y-2 py-1 text-xs">
-            <Button
-              variant="outline"
-              size="md"
-              fullWidth
-              onClick={() => openRoleModal(activeUserMenu)}
-              leftIcon={<Edit2 className="w-4 h-4" />}
-            >
-              تغییر نقش کاربری ({getRoleBadge(activeUserMenu.role).label})
-            </Button>
+      <UsersViewModals
+        activeUserMenu={activeUserMenu}
+        editingUser={editingUser}
+        selectedRole={selectedRole}
+        onCloseUserMenu={() => setActiveUserMenu(null)}
+        onOpenRoleModal={openRoleModal}
+        onChangeUserStatus={openStatusChangeModal}
+        onCloseRoleModal={() => setEditingUser(null)}
+        onSelectedRoleChange={setSelectedRole}
+        onSaveRole={handleSaveRole}
+      />
 
-            <p className="text-[11px] text-[var(--text-muted)] px-2 py-1">
-              الزام واقعی ۲FA در جریان ورود هنوز پیاده‌سازی نشده است.
-            </p>
-
-            {activeUserMenu.status === 'active' ? (
-              <Button
-                variant="danger"
-                size="md"
-                fullWidth
-                onClick={() => openStatusChangeModal(activeUserMenu, 'banned')}
-              >
-                مسدودسازی حساب کاربر
-              </Button>
-            ) : (
-              <Button
-                variant="success"
-                size="md"
-                fullWidth
-                onClick={() => openStatusChangeModal(activeUserMenu, 'active')}
-              >
-                رفع مسدودسازی و فعال‌سازی مجدد
-              </Button>
-            )}
-          </div>
-        </Modal>
-      )}
-
-      {/* Role Editing Modal */}
-      {editingUser && (
-        <Modal
-          isOpen={!!editingUser}
-          onClose={() => setEditingUser(null)}
-          title="تغییر نقش و سطح دسترسی کاربر"
-          description={`تغییر سطح دسترسی کاربر «${editingUser.name}» در پلتفرم نوبت‌آرا`}
-          size="sm"
-          footer={
-            <div className="flex items-center justify-end gap-2 w-full">
-              <Button variant="secondary" size="sm" onClick={() => setEditingUser(null)}>
-                انصراف
-              </Button>
-              <Button variant="primary" size="sm" onClick={handleSaveRole}>
-                ذخیره تغییرات
-              </Button>
-            </div>
-          }
-        >
-          <div className="space-y-3 py-1 text-xs">
-            <Select
-              label="سطح دسترسی جدید"
-              value={selectedRole}
-              onChange={(e) => setSelectedRole(e.target.value as UserRole)}
-              options={[
-                { value: 'user', label: 'کاربر عادی' },
-                { value: 'platform_support', label: 'پشتیبان پلتفرم' },
-                { value: 'platform_auditor', label: 'بازرس پلتفرم' },
-                { value: 'financial_manager', label: 'مدیر مالی' },
-              ]}
-            />
-            <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
-              نقش‌های قابل انتخاب از نقش‌های واقعی API گرفته می‌شوند؛ انتساب Super Admin فقط از مسیر بوت‌استرپ امن مجاز است.
-            </p>
-          </div>
-        </Modal>
-      )}
-
-      {/* Mandatory Reason Modal for User Status Change */}
+            {/* Mandatory Reason Modal for User Status Change */}
       <StatusReasonModal
         isOpen={statusModal.isOpen}
         title={statusModal.title}
