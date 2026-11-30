@@ -1,10 +1,12 @@
 # NobatAra — Known Issues, Risks & Architectural Gaps
 
-**Audit Date:** 2026-10-19  
-**Status:** Documented for Remediation  
-**Phase 18 reconciliation (2026-11-17):** every issue below was remediated in
-Phases 2–18 and is covered by automated tests; the per-issue remediation notes
-state the current evidence. Remaining open items live at the bottom.
+**Baseline audit:** 2026-10-19  
+**Current reconciliation:** 2026-11-30  
+
+Sections 1–3 below preserve the October 2026 pre-hardening findings for historical
+traceability. They are not a list of currently exploitable vulnerabilities. Their
+remediation evidence is summarized in the ledger; current unfinished capabilities
+and operator prerequisites are listed in the final section.
 
 ---
 
@@ -83,20 +85,29 @@ state the current evidence. Remaining open items live at the bottom.
 | :--- | :--- | :--- |
 | **ISSUE-SEC-01** Unauthenticated admin access via persona switcher | **REMEDIATED** | Server-verified session + `requirePlatformRole('super_admin')`; 401/403 RBAC integration tests; E2E super-admin journey incl. 403 for customers |
 | **ISSUE-SEC-02** Client-side mock OTP with `1234` bypass | **REMEDIATED** | Server OTP (CSPRNG, HMAC at rest, TTL/cooldown/attempts, atomic consume); unit + integration + E2E real-OTP journeys. **Live SMS: BLOCKED on Kavenegar credentials** |
-| **ISSUE-SEC-03** Plaintext API keys in client component | **REMEDIATED** | Keys only in server env; client sees masked status (code-verified) |
+| **ISSUE-SEC-03** Plaintext API keys in client component | **REMEDIATED** | Supported Kavenegar/Zarinpal settings are stored encrypted in PostgreSQL; responses expose status flags only, never stored secret values. Environment variables remain an override/fallback. |
 | **ISSUE-SEC-04** Cross-tenant data leakage | **REMEDIATED** | Membership-bound queries (`requireSalonMembership`); tenant-boundary HTTP tests |
-| **ISSUE-ARCH-01** Zero persistence (React state) | **REMEDIATED** | PostgreSQL layer; Phase 18 executed migrations 001–005 + 25/25 DB tests on real PG 16.15 |
+| **ISSUE-ARCH-01** Zero persistence (React state) | **REMEDIATED** | PostgreSQL repositories and versioned migrations 001–011; latest CI real-PostgreSQL job passed. |
 | **ISSUE-ARCH-02** Missing server entry point | **REMEDIATED** | `npm run dev` = Express + Vite middleware; `npm start` = production static serving; CI jobs wired |
 | **ISSUE-ARCH-03** False success feedback on infrastructure ops | **REMEDIATED** | Health probes are real (`/api/health/ready` DB probe); simulated ops labeled; fail-closed DB errors (503) |
 | **ISSUE-UX-01** Floating switcher on ultra-small displays | **REMEDIATED** | Persona switch moved into the environment strip (UI track); overflow asserted at 360px in E2E |
 
-## Open items after Phase 18
+## Current open items (reviewed 2026-11-30)
 
-| Item | Status |
+| Item | Current status / next evidence |
 | :--- | :--- |
-| Live SMS delivery verification (real Kavenegar send) | **BLOCKED** — needs valid credentials |
-| Screen-reader (NVDA/VoiceOver) + physical-device accessibility pass | **NOT TESTED** — manual prerequisite |
-| CI pipeline execution | **NOT TESTED** — branch intentionally unpushed |
-| Shared rate limiter for horizontally scaled deployments (e.g. Redis) | **NOT IMPLEMENTED** — single-process scope documented in `server/middleware/rateLimit.ts` and the deployment checklist |
-| Payment gateway integration (Zarinpal/Shaparak) | **NOT IMPLEMENTED** — separate track |
-| `picomatch` ReDoS advisory (GHSA-fc5q-39xc-vjpf / CVE-2026-112366) in the BUILD toolchain | **ACCEPTED RISK (P3, dev-only) — analyzed in Phase 19**: affected range is `introduced: 0 → last_affected: 4.0.7`, i.e. **no patched release exists** (4.0.7 is the latest). Affected path: `vite@8.3.8 → tinyglobby@0.2.17 → fdir@6.5.0 → picomatch@4.0.7` and `vitest@5.1.0 → picomatch@4.0.7` — all devDependencies. Verified: picomatch is **not installed in the production dependency tree** (express/cookie-parser/dotenv/pg/tsx pull none of it), and at build time it only matches the repo's own glob patterns, never attacker input. npm's only suggested fix is a breaking Vite 8→6 downgrade — rejected. **Revisit when:** (a) picomatch > 4.0.7 ships a fix → upgrade via npm `overrides`; (b) vite/tinyglobby depend on a fixed picomatch; (c) re-run `npm audit`. `npm audit --omit=dev` reports 0 vulnerabilities. |
+| Live Kavenegar SMS delivery | **NOT VERIFIED** — requires an operator account, valid API key, approved template and credit; production fails closed without a working provider. |
+| Zarinpal provider verification | **IMPLEMENTED IN CODE, NOT VERIFIED WITH AN OPERATOR ACCOUNT** — request, verify, callback and payment-ledger paths exist; complete a sandbox/live round trip with operator credentials before accepting real payments. |
+| Bulk SMS dispatch, retries and template administration | **NOT IMPLEMENTED AS LIVE OPERATIONS** — MessagesView still displays sample queue/report/template data and disables operational mutations outside Demo mode. |
+| Infrastructure telemetry | **PARTIAL** — health/liveness/readiness endpoints are real; CPU/RAM, Redis, WebSocket counts and live-log content in OperationsView remain sample data. |
+| Platform-wide firewall and session administration | **NOT IMPLEMENTED** — SecurityView reads audit events and manages sessions of the authenticated account; no platform-wide IP blacklist/global-session API exists. |
+| Screen-reader and physical-device accessibility | **NOT TESTED MANUALLY** — automated axe/contrast and responsive checks exist; NVDA/VoiceOver and physical devices remain release prerequisites. |
+| Docker image and container startup | **NOT VERIFIED** — the production dependency tree and server boot have prior evidence, but a complete Docker build/container smoke test remains required. |
+| Staging and production deployment | **NOT DEPLOYED** — managed PostgreSQL, hosting, domain/TLS, provider credentials, backup/restore verification and staging smoke test are operator actions. |
+| picomatch build-toolchain advisory | **ACCEPTED P3 RISK, DEV TOOLCHAIN ONLY** — tracked in the Phase 19 analysis; re-check the upstream advisory and dependency tree during a future dependency audit. |
+
+The API rate limiter is not an open “in-memory only” gap: PostgreSQL-backed
+rate-limit buckets were implemented in migration 006. The in-memory Map is only
+the no-database development/test fallback. Likewise, Zarinpal subscription
+payment code exists; the remaining gap is provider-side operational verification,
+not absence of all payment code.

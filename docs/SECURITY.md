@@ -1,6 +1,6 @@
 # NobatAra — Security & Compliance Architecture
 
-**Audit Date:** 2026-10-19 (baseline) · **Reconciled:** Phase 18, 2026-11-17  
+**Baseline audit:** 2026-10-19 · **Current code/doc reconciliation:** 2026-11-30  
 **Status:** Implemented architecture + verification state per control  
 
 ---
@@ -18,8 +18,8 @@ claim outruns its evidence.
 | **Client-Side OTP Bypass** | HIGH RISK: OTP generated in browser, `1234` bypass. | OTP generated server-side (`crypto.randomInt`), stored as keyed HMAC only, TTL/cooldown/attempt caps, atomic consumption. | Implemented + tested: unit OTP lifecycle tests + integration HTTP OTP tests + E2E real-OTP journeys. **Live SMS delivery (Kavenegar): BLOCKED — needs real credentials.** |
 | **Cross-Tenant Data Exposure** | HIGH RISK: salon switcher leaked other tenants' data. | Every salon query binds to the membership-verified `salon_id` (`requireSalonMembership`). | Implemented + tested: tenant-boundary HTTP tests + salon E2E journey. |
 | **Exposed Secret API Keys** | MEDIUM RISK: fake keys in client `SettingsView`. | Super-admin can manage supported provider credentials in the admin panel; secrets are AES-256-GCM encrypted in PostgreSQL and never returned to the browser or audit logs. Environment variables remain a fallback/emergency override. | Implemented in code; encryption, redaction and PostgreSQL persistence are covered by unit/DB tests. The encryption key is derived from `SESSION_SECRET`; changing that secret requires re-entering saved provider credentials. |
-| **Brute Force & DoS** | MEDIUM RISK: no rate limiting. | In-process fixed-window limiter on OTP/booking/admin routes; per-IP + per-phone OTP counters + resend cooldown; fail-closed on DB errors. | Implemented + tested (integration rate-limit tests). **Single-process scope honestly documented — horizontal deployments need a shared limiter.** |
-| **Tampering with Audit Logs** | LOW RISK: logs in React state. | Append-only `audit_logs` table with actor, role, IP, user agent, severity, details; admin panel reads from the API. | Implemented + tested (admin/audit integration tests + E2E governance journey). **Real-PostgreSQL persistence verified in Phase 18 (migrations 001–005 executed from empty DB).** |
+| **Brute Force & DoS** | MEDIUM RISK: no rate limiting. | Fixed-window API limits use HMAC-keyed PostgreSQL buckets and atomic upserts when a database is configured; OTP request counters are also database-backed. In-memory fallback is limited to no-database development/test mode. | Implemented + tested by HTTP and PostgreSQL CI suites. Multi-instance load behavior still needs an explicit deployment test. |
+| **Tampering with Audit Logs** | LOW RISK: logs in React state. | Append-only `audit_logs` table with actor, role, IP, user agent, severity, details; admin panel reads from the API. | Implemented + tested (admin/audit integration tests + E2E governance journey). **Real-PostgreSQL persistence verified in Phase 18 (migrations 001–011 executed from an empty DB in CI).** |
 
 ### Verification state legend (used across this document)
 
@@ -37,11 +37,11 @@ claim outruns its evidence.
 | Resource / Endpoint | Anonymous / Customer | Salon Staff | Salon Admin | Super Admin |
 | :--- | :---: | :---: | :---: | :---: |
 | View Public Salon Storefront (`/api/public/salons/:slug`) | ✅ Read | ✅ Read | ✅ Read | ✅ Read |
-| Request Customer OTP (`/api/auth/otp/send`) | ✅ Write | ✅ Write | ✅ Write | ✅ Write |
-| Book Appointment (`/api/bookings`) | ✅ Verified OTP | ✅ Write | ✅ Write | ✅ Write |
-| View Salon Cashflow & Queue (`/api/salon/appointments`) | ❌ Denied | ✅ Assigned | ✅ Full Salon | ✅ Full Platform |
+| Request Customer OTP (`/api/auth/otp/request`) | ✅ Write | ✅ Write | ✅ Write | ✅ Write |
+| Book Appointment (`/api/public/bookings`) | ✅ Verified OTP | ✅ Write | ✅ Write | ✅ Write |
+| View Salon Cashflow & Queue (`/api/salon/:salonId/appointments`) | ❌ Denied | ✅ Assigned | ✅ Full Salon | ✅ Full Platform |
 | Reschedule / Cancel Salon Booking | ❌ Denied | ✅ Assigned | ✅ Full Salon | ✅ Full Platform |
-| Manage Services & Staff (`/api/salon/services`) | ❌ Denied | ❌ Denied | ✅ Full Salon | ✅ Full Platform |
+| Manage Services & Staff (`/api/salon/:salonId/services`) | ❌ Denied | ❌ Denied | ✅ Full Salon | ✅ Full Platform |
 | Purchase B2B Subscription (`/api/salon/subscription`) | ❌ Denied | ❌ Denied | ✅ Write | ✅ Write |
 | Approve / Suspend Salons (`/api/admin/salons`) | ❌ Denied | ❌ Denied | ❌ Denied | ✅ Full Control |
 | View System Metrics & Security Logs | ❌ Denied | ❌ Denied | ❌ Denied | ✅ Full Control |
@@ -56,7 +56,7 @@ claim outruns its evidence.
 2. **Payment Card & Banking Data**:
    - No bank card numbers, CVV2, or banking passwords ever touch NobatAra servers. All online B2B payments redirect to Shaparak/Zarinpal gateway servers.
 3. **Session Revocation**:
-   - The security console (`SecurityView.tsx`) allows super admins to terminate individual active sessions or terminate all other sessions globally, revoking the session token in the database.
+   - SecurityView currently lists and revokes sessions belonging to the authenticated account through /api/auth/sessions and its account-scoped revoke endpoints. A platform-wide session administration API is not implemented.
 
 ---
 
