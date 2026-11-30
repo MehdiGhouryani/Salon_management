@@ -1,7 +1,21 @@
 # NobatAra — Master Implementation Status Tracker
 
 **Governing Roadmap:** NobatAra Full-Stack Evolution  
-**Last Updated:** 2026-11-17 (Phase 18)  
+**Last Updated:** 2026-11-30 (main reconciliation)  
+
+## وضعیت جاری مخزن — 2026-11-30
+
+این خلاصه، وضعیت قابل اتکای فعلی را از روی کد main و اجرای GitHub Actions ثبت می‌کند.
+بخش‌های فازبندی و sign-off پایین‌تر، تاریخچه اجرای فازهای قبلی هستند و نباید به‌عنوان
+وضعیت روز یا گواهی انتشار Production تفسیر شوند.
+
+- **شاخه:** main؛ تغییرات مسیر فعلی مستقیماً روی همین شاخه ثبت می‌شوند.
+- **آخرین commit در زمان این بازبینی:** 31c5a01 — اصلاح fixtureهای تاریخ رزرو و assertion آزمون هم‌پوشانی.
+- **CI:** [Run 46481535204](https://github.com/MehdiGhouryani/Salon_management/actions/runs/46481535204) — هر پنج job موفق: typecheck/unit، build/audit، HTTP integration، PostgreSQL و Browser E2E.
+- **دیتابیس:** PostgreSQL 16؛ migrations 001 تا 011.
+- **قابلیت‌های server-backed:** احراز هویت و نشست، RBAC/tenant isolation، ویترین و رزرو، عملیات اصلی سالن، مدیریت سالن و کاربر، ممیزی، تیکت پشتیبانی، تنظیمات اتصال و منطق پرداخت اشتراک.
+- **مواردی که هنوز نیاز به تکمیل/تأیید دارند:** ارسال زنده SMS، تأیید عملی زرین‌پال، صف و عملیات bulk SMS، مانیتورینگ واقعی منابع، API فایروال و نشست سراسری، Docker/Staging، Backup/restore و بررسی دستی دسترس‌پذیری.
+- **انتشار:** Staging و Production مستقر نشده‌اند؛ CI سبز به‌تنهایی مجوز انتشار عملیاتی نیست.
 
 ---
 
@@ -42,9 +56,9 @@ the evidence.
 | **9** | **Super-admin console & governance** | **COMPLETED** | Phase 9 sign-off below + Phase 13 commit `ba756db` | Done |
 | **10** | **Real SMS, payment & infrastructure services** | **COMPLETED (SMS)** | Phase 14 commit `4c8b6a7` — Kavenegar delivery layer + fail-closed posture. **Live SMS send: BLOCKED on real credentials.** Payments: NOT implemented (separate work). | Staging verify SMS |
 | **11** | **Cross-persona UI/UX, responsive & accessibility** | **COMPLETED** | UI track + Phase 15 commit `6de3474` + Phase 18 contrast-inclusive axe gates | Screen-reader pass pending (manual) |
-| **12** | **Automated tests, security & regression** | **COMPLETED** | Vitest/unit+integration+DB suites, Playwright journeys, CI workflow | CI has never executed (no push yet) |
+| **12** | **Automated tests, security & regression** | **COMPLETED** | Vitest/unit+integration+DB suites, Playwright journeys, CI workflow | Remote CI executed successfully on 2026-11-30; see current Actions run at the top |
 | **13** | **Deployment, monitoring, backup & rollback** | **COMPLETED** | Phase 16 commit `5d2ddbb` — Docker, correlation IDs, deployment guide | Staging deployment pending |
-| **18** | **Production-readiness hardening & verification** | **COMPLETED** | Real PostgreSQL 16.15: migrations 001–005 from empty DB + 25/25 DB tests; E2E rate-limiter isolation; admin aggregates from real data; contrast-inclusive a11y gates; security doc reconciliation | See the Phase 18 section below |
+| **18** | **Production-readiness hardening & verification** | **COMPLETED** | Real PostgreSQL 16.15: migrations 001–011 verified by the current PostgreSQL CI job; E2E rate-limiter isolation; admin aggregates from real data; contrast-inclusive a11y gates; security doc reconciliation | See the Phase 18 section below |
 
 ---
 

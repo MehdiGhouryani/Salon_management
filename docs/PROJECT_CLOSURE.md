@@ -2,7 +2,9 @@
 
 **Date:** 2026-11-17
 **Status:** DEVELOPMENT COMPLETE through Phase 19 · MAIN BRANCH VERIFIED · CI VERIFIED
-**Scope:** checkpoint + temporary closure — **not** a production-release certification. No production deployment, no live SMS credentials, no new infrastructure (no Redis).
+**Scope:** historical checkpoint + temporary closure — **not** a production-release certification. Development resumed on 2026-11-30 directly on main. This snapshot is retained for history; current state is in README.md and docs/IMPLEMENTATION_STATUS.md.
+
+**Historical snapshot note (2026-11-30):** the branch, migration count, CI and resume instructions below describe the 2026-11-17 closure state. They are not current instructions. The resumed work uses main only (no feature branches or PRs); current CI run 46481535204 passed all five jobs. The project is still not deployed to Staging or Production.
 
 ---
 
@@ -70,7 +72,7 @@ Three first-execution defects were found, root-caused, fixed, and verified (each
 ## 7. Resuming development later — safe procedure
 
 1. `git fetch origin && git checkout main && git log -1` — confirm the checkpoint commit and tag (`git tag -l phase-19-checkpoint`).
-2. `git checkout -b work/<new-track> main` — never commit on `main` directly.
+2. For the resumed work authorized on 2026-11-30, do not create a branch or PR: commit directly to main with small, auditable commits.
 3. `npm ci` → `npm run typecheck` → `npm test` → keep the layers green before changing anything.
 4. Database work: `docs/SETUP.md §7.1` documents the reproducible local PostgreSQL-16 procedure (portable binaries, isolated `nobatara_test`, `TEST_DATABASE_URL`). New migrations need `*_down.sql` and must be applied to staging before production.
 5. E2E: `npm run test:e2e` (CI parity: `DATABASE_URL` + migrate + **seed**, idempotent).
