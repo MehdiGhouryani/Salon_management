@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useAdmin } from '../../context/AdminContext';
 import { useAdminOps } from '../../hooks/useAdminOps';
 import type { Salon } from '../../types/admin';
@@ -208,7 +208,7 @@ export const OverviewView: React.FC = () => {
                         {salon.city} · مدیر: {salon.ownerName}
                       </p>
                       <p className="text-xs text-text-secondary mt-2 leading-relaxed">
-                        {isDemoMode && salon.notes ? salon.notes : 'در انتظار بررسی و تأیید مدیر پلتفرم.'}
+                        {isDemoMode && 'notes' in salon && salon.notes ? salon.notes : 'در انتظار بررسی و تأیید مدیر پلتفرم.'}
                       </p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
