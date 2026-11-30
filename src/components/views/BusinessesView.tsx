@@ -48,7 +48,6 @@ export const BusinessesView: React.FC = () => {
   // audited admin endpoints. Demo mode keeps local preview records.
   const adminOps = useAdminOps(!isDemoMode);
   const salons = isDemoMode ? demoSalons : (adminOps.salons as unknown as typeof demoSalons);
-  const adminError = adminOps.error;
 
   useEffect(() => {
     if (!isDemoMode) adminOps.loadSalons();
@@ -60,7 +59,7 @@ export const BusinessesView: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [cityFilter, setCityFilter] = useState<string>('all');
   const [planFilter, setPlanFilter] = useState<string>('all');
-  const [sortBy, setSortBy] = useState<'revenue' | 'appointments' | 'date'>('revenue');
+  const [sortBy, setSortBy] = useState<'revenue' | 'appointments'>('revenue');
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 12;
@@ -149,11 +148,10 @@ export const BusinessesView: React.FC = () => {
 
         return matchesSearch && matchesStatus && matchesCity && matchesPlan;
       })
-      .sort((a, b) => {
-        if (sortBy === 'revenue') return b.monthlyRevenue - a.monthlyRevenue;
-        if (sortBy === 'appointments') return b.totalAppointments - a.totalAppointments;
-        return b.id.localeCompare(a.id);
-      });
+      .sort((a, b) => sortBy === 'revenue'
+        ? b.monthlyRevenue - a.monthlyRevenue
+        : b.totalAppointments - a.totalAppointments
+      );
   }, [salons, debouncedSearch, statusFilter, cityFilter, planFilter, sortBy]);
 
   // Reset page when filters change
