@@ -349,6 +349,37 @@ export const staffRepository = {
     );
   },
 
+  /**
+   * Returns staff ids assigned to a service in one query.
+   * The caller supplies the candidate roster, preserving its existing order.
+   */
+  async findAssignedStaffIds(
+    staffIds: string[],
+    serviceId: string,
+    client?: PoolClient
+  ): Promise<Set<string>> {
+    if (staffIds.length === 0) return new Set();
+
+    if (!isDatabaseConfigured()) {
+      const candidates = new Set(staffIds);
+      return new Set(
+        inMemoryStaffServices
+          .filter((mapping) => candidates.has(mapping.staff_id) && mapping.service_id === serviceId)
+          .map((mapping) => mapping.staff_id)
+      );
+    }
+
+    const result = await query<{ staff_id: string }>(
+      `SELECT staff_id
+       FROM staff_services
+       WHERE staff_id = ANY($1::varchar[])
+         AND service_id = $2`,
+      [staffIds, serviceId],
+      client
+    );
+    return new Set(result.rows.map((row) => row.staff_id));
+  },
+
   async getAssignedServices(staffId: string, client?: PoolClient): Promise<DbStaffServiceMapping[]> {
     if (!isDatabaseConfigured()) {
       return inMemoryStaffServices.filter((m) => m.staff_id === staffId);

@@ -32,6 +32,31 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL booking concurrency (real transac
     }
   });
 
+  it('batch service-assignment lookup returns only mapped staff and handles an empty roster', async () => {
+    const assigned = await db.staffRepository.findAssignedStaffIds(
+      [db.fixtures.staffId, 't3-stf-unassigned'],
+      db.fixtures.serviceId
+    );
+
+    expect([...assigned]).toEqual([db.fixtures.staffId]);
+    expect(await db.staffRepository.findAssignedStaffIds([], db.fixtures.serviceId)).toEqual(new Set());
+  });
+
+  it('booking without a selected specialist chooses a service-assigned active specialist', async () => {
+    const created = await db.bookingService.createBooking({
+      salonId: db.fixtures.salonId,
+      serviceId: db.fixtures.serviceId,
+      bookingDate: BOOKING_DATE,
+      bookingTime: '17:00',
+      clientName: 'رزرو بدون انتخاب متخصص',
+      clientPhone: '09370000601',
+      ipAddress: '127.0.0.1',
+      userAgent: 'batch-eligibility-test',
+    });
+
+    expect(created.appointment.staff_id).toBe(db.fixtures.staffId);
+  });
+
   it('exact-slot race: 5 simultaneous createBooking calls for one slot → exactly 1 succeeds', async () => {
     const phoneBases = ['09370000201', '09370000202', '09370000203', '09370000204', '09370000205'];
 

@@ -18,6 +18,7 @@
  * for a weekday) REJECTS the booking instead of accidentally permitting it.
  */
 
+import type { PoolClient } from 'pg';
 import { config } from '../../config.ts';
 import { salonRepository } from '../../repositories/salonRepository.ts';
 import { serviceRepository } from '../../repositories/serviceRepository.ts';
@@ -282,16 +283,18 @@ export async function assertStaffEligibleForService(
 /** Filters a staff list down to those eligible for the service. */
 export async function filterEligibleStaff(
   staffList: DbStaff[],
-  serviceId: string
+  serviceId: string,
+  client?: PoolClient
 ): Promise<DbStaff[]> {
-  const results: DbStaff[] = [];
-  for (const staff of staffList) {
-    const assigned = await staffRepository.getAssignedServices(staff.id);
-    if (assigned.some((m) => m.service_id === serviceId)) {
-      results.push(staff);
-    }
-  }
-  return results;
+  if (staffList.length === 0) return [];
+
+  const assignedStaffIds = await staffRepository.findAssignedStaffIds(
+    staffList.map((staff) => staff.id),
+    serviceId,
+    client
+  );
+  // Filter the original roster so rating/creation ordering remains unchanged.
+  return staffList.filter((staff) => assignedStaffIds.has(staff.id));
 }
 
 export { config };

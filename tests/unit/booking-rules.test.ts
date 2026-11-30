@@ -8,6 +8,7 @@ import {
   assertNotPast,
   assertBookingTimeValidity,
   assertStaffEligibleForService,
+  filterEligibleStaff,
   effectiveWorkingHours,
   findBlockingException,
   resolveBookingScheduleContext,
@@ -16,6 +17,7 @@ import {
   tehranNowHHMM,
 } from '../../server/services/booking/bookingRules.ts';
 import { salonRepository } from '../../server/repositories/salonRepository.ts';
+import { staffRepository } from '../../server/repositories/staffRepository.ts';
 
 function minutesAgoHHMM(minutes: number): string {
   const d = new Date(Date.now() - minutes * 60_000);
@@ -176,6 +178,13 @@ describe('Staff-service eligibility (unit, in-memory seed)', () => {
       code: 'STAFF_NOT_ELIGIBLE_FOR_SERVICE',
       statusCode: 400,
     });
+  });
+
+  it('batch-filters a salon roster by service assignment while preserving roster order', async () => {
+    const roster = await staffRepository.findBySalonId('sal-101', true);
+    const eligible = await filterEligibleStaff(roster, 'srv-104');
+
+    expect(eligible.map((staff) => staff.id)).toEqual(['stf-102']);
   });
 });
 

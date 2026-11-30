@@ -45,8 +45,6 @@ export class BookingError extends Error {
 }
 
 // In-memory concurrency locks for dev/test environment when DB is not configured
-const inMemoryLocks: Map<string, Promise<void>> = new Map();
-
 let overrideIsProduction: boolean | null = null;
 
 export function _setTestProductionMode(val: boolean | null) {
@@ -419,10 +417,11 @@ export const bookingService = {
         const staffList = await staffRepository.findBySalonId(params.salonId, true, client);
         // Phase 09: only specialists assigned to this service are candidates,
         // and their own working hours / exceptions must cover the interval.
+        // Batch service eligibility in the same transaction instead of
+        // issuing one staff_services query per specialist (N+1).
+        const serviceEligibleStaff = await filterEligibleStaff(staffList, params.serviceId, client);
         const eligible: DbStaff[] = [];
-        for (const st of staffList) {
-          const assigned = await staffRepository.getAssignedServices(st.id, client);
-          if (!assigned.some((m) => m.service_id === params.serviceId)) continue;
+        for (const st of serviceEligibleStaff) {
           const stHours = effectiveWorkingHours(ctx, st.id);
           if ('unconfigured' in stHours || 'closed' in stHours) continue;
           if (timeToMinutes(params.bookingTime) < timeToMinutes(stHours.start)) continue;
