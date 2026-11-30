@@ -88,6 +88,7 @@
 | `src/components/views/OverviewView.tsx` | Platform KPIs, system health indicators, quick action cards | Live platform stats from /api/admin/stats include salon/user/appointment counts, Tehran current-month booking revenue and active staff; sample time series are Demo-only |
 | `src/components/views/BusinessesViewDrawer.tsx` | Salon detail side drawer, operational facts, and delegated status/plan/note actions | Presentational child; parent owns data and action handlers; monitoring-note writes remain disabled in Production |
 | `src/components/views/BusinessesViewModals.tsx` | Add-salon form and plan-change modal rendering | Controlled by BusinessesView; API/data mutations remain in the parent view |
+| `src/components/views/BusinessesViewResults.tsx` | Salon card-grid and table results with pagination | Presentational child; filters, sort state, data, and mutations remain in BusinessesView |
 | `src/components/views/BusinessesView.tsx` | Salons management table, approval/suspension workflows | Server-backed /api/admin/salons with audited status changes |
 | `src/components/views/UsersViewModals.tsx` | Mobile user action sheet and role-edit modal | Presentational child; user selection, status/role API calls, and modal state remain in UsersView |
 | `src/components/views/UsersView.tsx` | User list, role management, 2FA toggle | Server-backed /api/admin/users with audited role/status changes |
