@@ -69,6 +69,8 @@ export function useAdminOps(enabled: boolean) {
   const [stats, setStats] = useState<PlatformStats | null>(null);
   const [salons, setSalons] = useState<AdminSalon[]>([]);
   const [salonsTotal, setSalonsTotal] = useState(0);
+  const [salonsLoading, setSalonsLoading] = useState(false);
+  const [salonsError, setSalonsError] = useState('');
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [usersTotal, setUsersTotal] = useState(0);
   const [usersLoading, setUsersLoading] = useState(false);
@@ -99,6 +101,10 @@ export function useAdminOps(enabled: boolean) {
   const loadSalons = useCallback(
     async (opts: { search?: string; status?: string; limit?: number; offset?: number } = {}) => {
       if (!enabled) return { items: [], total: 0 };
+      if (mounted.current) {
+        setSalonsLoading(true);
+        setSalonsError('');
+      }
       const qs = new URLSearchParams();
       if (opts.search) qs.set('search', opts.search);
       if (opts.status) qs.set('status', opts.status);
@@ -131,11 +137,14 @@ export function useAdminOps(enabled: boolean) {
         if (mounted.current) {
           setSalons(normalized);
           setSalonsTotal(data.total ?? normalized.length);
+          setSalonsError('');
         }
         return { items: normalized, total: data.total ?? 0 };
       } catch (err) {
-        if (mounted.current) setError(safe(err, 'خطا در بارگذاری سالن‌ها.'));
+        if (mounted.current) setSalonsError(safe(err, 'دریافت فهرست سالن‌ها ناموفق بود.'));
         return { items: [], total: 0 };
+      } finally {
+        if (mounted.current) setSalonsLoading(false);
       }
     },
     [enabled]
@@ -255,6 +264,8 @@ export function useAdminOps(enabled: boolean) {
     stats,
     salons,
     salonsTotal,
+    salonsLoading,
+    salonsError,
     users,
     usersTotal,
     usersLoading,

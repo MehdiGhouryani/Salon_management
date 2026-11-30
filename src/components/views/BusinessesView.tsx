@@ -49,11 +49,6 @@ export const BusinessesView: React.FC = () => {
   const adminOps = useAdminOps(!isDemoMode);
   const salons = isDemoMode ? demoSalons : (adminOps.salons as unknown as typeof demoSalons);
 
-  useEffect(() => {
-    if (!isDemoMode) adminOps.loadSalons();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isDemoMode]);
-
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 300);
   const [statusFilter, setStatusFilter] = useState<string>('all');
@@ -163,6 +158,51 @@ export const BusinessesView: React.FC = () => {
   const paginatedSalons = useMemo(() => {
     return filteredSalons.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   }, [filteredSalons, page]);
+  const renderNoSalonsState = () => {
+    if (!isDemoMode && salonsLoading) {
+      return (
+        <div role="status" aria-live="polite" className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-10 text-center text-sm text-[var(--text-secondary)]">
+          در حال دریافت فهرست سالن‌ها…
+        </div>
+      );
+    }
+
+    if (!isDemoMode && salonsError) {
+      return (
+        <div role="alert" className="rounded-2xl border border-[var(--status-error-border)] bg-[var(--status-error-bg)] px-5 py-8 text-center space-y-3">
+          <p className="text-sm font-semibold text-[var(--status-error)]">فهرست سالن‌ها دریافت نشد</p>
+          <p className="text-xs text-[var(--text-secondary)]">{salonsError}</p>
+          <button
+            type="button"
+            onClick={() => void adminOps.loadSalons()}
+            disabled={salonsLoading}
+            className="rounded-lg border border-[var(--status-error-border)] px-3 py-2 text-xs font-semibold text-[var(--status-error)] disabled:opacity-50"
+          >
+            {salonsLoading ? 'در حال تلاش…' : 'تلاش دوباره'}
+          </button>
+        </div>
+      );
+    }
+
+    return (
+      <EmptyState
+        icon={<Store className="w-8 h-8" />}
+        title="هیچ سالنی با این مشخصات یافت نشد"
+        description="لطفاً عبارت جستجو را تغییر دهید یا فیلترهای وضعیت، استان و بسته را بازنشانی فرمایید."
+        action={{
+          label: 'پاک کردن فیلترها',
+          onClick: () => {
+            setSearch('');
+            setStatusFilter('all');
+            setCityFilter('all');
+            setPlanFilter('all');
+          },
+        }}
+      />
+    );
+  };
+
+
 
   const handleExport = () => {
     const exportRows = filteredSalons.map((s) => ({
@@ -329,6 +369,19 @@ export const BusinessesView: React.FC = () => {
       {!isDemoMode && (
         <div className="rounded-xl border border-amber-500/25 bg-amber-500/5 px-3 py-2 text-[11px] text-[var(--text-secondary)]">
           فهرست سالن‌ها و وضعیت آن‌ها از API دریافت می‌شود؛ ایجاد دستی سالن، تغییر پلن و یادداشت نظارتی هنوز در API مدیریتی پیاده‌سازی نشده‌اند.
+        </div>
+      )}
+      {!isDemoMode && salonsError && salons.length > 0 && (
+        <div role="alert" className="rounded-xl border border-[var(--status-error-border)] bg-[var(--status-error-bg)] px-3 py-2 text-xs text-[var(--status-error)] flex flex-wrap items-center justify-between gap-3">
+          <span>{salonsError} داده‌های قبلی همچنان نمایش داده می‌شوند.</span>
+          <button
+            type="button"
+            onClick={() => void adminOps.loadSalons()}
+            disabled={salonsLoading}
+            className="font-semibold underline underline-offset-2 disabled:opacity-50"
+          >
+            {salonsLoading ? 'در حال تلاش…' : 'تلاش دوباره'}
+          </button>
         </div>
       )}
 
@@ -601,20 +654,7 @@ export const BusinessesView: React.FC = () => {
               />
             </>
           ) : (
-            <EmptyState
-              icon={<Store className="w-8 h-8" />}
-              title="هیچ سالنی با این مشخصات یافت نشد"
-              description="لطفاً عبارت جستجو را تغییر دهید یا فیلترهای وضعیت، استان و بسته را بازنشانی فرمایید."
-              action={{
-                label: 'پاک کردن فیلترها',
-                onClick: () => {
-                  setSearch('');
-                  setStatusFilter('all');
-                  setCityFilter('all');
-                  setPlanFilter('all');
-                },
-              }}
-            />
+            renderNoSalonsState()
           )}
         </div>
       )}
@@ -715,20 +755,7 @@ export const BusinessesView: React.FC = () => {
               />
             </>
           ) : (
-            <EmptyState
-              icon={<Store className="w-8 h-8" />}
-              title="هیچ سالنی با این مشخصات یافت نشد"
-              description="لطفاً عبارت جستجو را تغییر دهید یا فیلترهای وضعیت، استان و بسته را بازنشانی فرمایید."
-              action={{
-                label: 'پاک کردن فیلترها',
-                onClick: () => {
-                  setSearch('');
-                  setStatusFilter('all');
-                  setCityFilter('all');
-                  setPlanFilter('all');
-                },
-              }}
-            />
+            renderNoSalonsState()
           )}
         </div>
       )}
