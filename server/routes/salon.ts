@@ -17,7 +17,6 @@ import { clientRepository } from '../repositories/clientRepository.ts';
 import { auditLogRepository } from '../repositories/auditLogRepository.ts';
 import { bookingService } from '../services/booking/bookingService.ts';
 import { extractClientIp } from '../services/auth/sessionService.ts';
-import { normalizeIranianPhone } from '../utils/phone.ts';
 import { parseBookingDateInput } from '../utils/jalali.ts';
 
 /** Canonical "today" in the Asia/Tehran business timezone (Gregorian YYYY-MM-DD). */
