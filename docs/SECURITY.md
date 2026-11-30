@@ -54,7 +54,7 @@ claim outruns its evidence.
    - In public or semi-public views, customer phone numbers must be masked: `0912***2233`.
    - Only the salon manager or assigned staff member handling the appointment may unmask the phone number or tap the call button.
 2. **Payment Card & Banking Data**:
-   - No bank card numbers, CVV2, or banking passwords ever touch NobatAra servers. All online B2B payments redirect to Shaparak/Zarinpal gateway servers.
+   - No bank card numbers, CVV2, or banking passwords ever touch NobatAra servers. Subscription checkout currently integrates Zarinpal; gateway-hosted card data remains outside NobatAra. Do not imply Shaparak support until a separate provider adapter is implemented.
 3. **Session Revocation**:
    - SecurityView currently lists and revokes sessions belonging to the authenticated account through /api/auth/sessions and its account-scoped revoke endpoints. A platform-wide session administration API is not implemented.
 

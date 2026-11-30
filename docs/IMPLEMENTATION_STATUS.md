@@ -54,7 +54,7 @@ the evidence.
 | **7** | **Customer discovery & booking journey** | **COMPLETED** | Phase 7 sign-off below + `journey-booking.spec.ts` | Done |
 | **8** | **Salon manager operational workflows** | **COMPLETED** | Phase 8 sign-off below + Phase 10 commit `eac64c9` | Done |
 | **9** | **Super-admin console & governance** | **COMPLETED** | Phase 9 sign-off below + Phase 13 commit `ba756db` | Done |
-| **10** | **Real SMS, payment & infrastructure services** | **COMPLETED (SMS)** | Phase 14 commit `4c8b6a7` — Kavenegar delivery layer + fail-closed posture. **Live SMS send: BLOCKED on real credentials.** Payments: NOT implemented (separate work). | Staging verify SMS |
+| **10** | **Real SMS, payment & infrastructure services** | **SMS layer + payment code implemented; provider verification pending** | Kavenegar delivery adapter and fail-closed behavior exist; live send requires operator credentials. Zarinpal subscription request/verify/callback and ledger code exists; real provider round-trip still requires operator credentials. | Staging verify SMS |
 | **11** | **Cross-persona UI/UX, responsive & accessibility** | **COMPLETED** | UI track + Phase 15 commit `6de3474` + Phase 18 contrast-inclusive axe gates | Screen-reader pass pending (manual) |
 | **12** | **Automated tests, security & regression** | **COMPLETED** | Vitest/unit+integration+DB suites, Playwright journeys, CI workflow | Remote CI executed successfully on 2026-11-30; see current Actions run at the top |
 | **13** | **Deployment, monitoring, backup & rollback** | **COMPLETED** | Phase 16 commit `5d2ddbb` — Docker, correlation IDs, deployment guide | Staging deployment pending |
