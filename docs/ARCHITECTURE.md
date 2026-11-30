@@ -100,10 +100,14 @@ Map حافظه‌ای فقط fallback محیط توسعه/آزمون بدون د
 | منطق پرداخت اشتراک Zarinpal | request، verify، callback و ledger پیاده‌سازی شده؛ تأیید با حساب واقعی اپراتور هنوز لازم است |
 | ارسال OTP از Kavenegar | adapter و fail-closed پیاده‌سازی شده؛ ارسال زنده نیازمند API key، template تأییدشده و اعتبار است |
 | صف ارسال همگانی، retry و ویرایش template پیامک | صفحه فعلی داده/رفتار نمونه دارد؛ عملیات زنده کامل نیست |
-| CPU/RAM/Redis/WebSocket و لاگ زنده | صفحه عملیات هنوز شاخص‌های نمونه دارد؛ health/readiness واقعی است |
+| پایش عملیات | `/api/admin/operations/metrics` وضعیت واقعی uptime و حافظهٔ فرایند، حافظهٔ آزاد سیستم، load average و health دیتابیس را برای super-admin برمی‌گرداند؛ درصد CPU، Redis، WebSocket، صف پیامک و لاگ زنده هنوز پیاده‌سازی نشده‌اند |
 | Firewall/IP blacklist و مدیریت سراسری نشست کاربران | API مدیریتی کامل موجود نیست؛ SecurityView نشست‌های حساب فعلی را مدیریت می‌کند |
 | استقرار Staging/Production | انجام نشده است |
 | صفحه‌خوان و دستگاه فیزیکی | بررسی دستی نهایی انجام نشده است |
+
+### API پایش عملیات
+
+مسیر `GET /api/admin/operations/metrics` پشت RBAC نقش `super_admin` قرار دارد و فقط مقادیر عمومی runtime را برمی‌گرداند: uptime فرایند و سیستم، نسخه Node، RSS/Heap، حافظه کل/آزاد، load average و وضعیت/latency دیتابیس. پاسخ با `Cache-Control: no-store` ارسال می‌شود؛ secret، hostname، خطای داخلی دیتابیس یا داده‌های کاربران برگردانده نمی‌شود. درصد CPU یا آمار Redis/WebSocket/صف و log stream در این endpoint وجود ندارد.
 
 ## ۹. اصول تغییر معماری
 

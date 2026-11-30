@@ -69,7 +69,7 @@
 | `src/components/views/UsersView.tsx` | User list, role management, 2FA toggle | Server-backed /api/admin/users with audited role/status changes |
 | `src/components/views/SubscriptionsView.tsx` | Plan tiers, pricing, B2B payment history | Reads /api/admin/subscriptions/overview and payment ledger data |
 | `src/components/views/MessagesView.tsx` | SMS dispatch queue, retry failed messages, message templates | Current queue, delivery and template content is sample/demo; live bulk dispatch API is unfinished |
-| `src/components/views/OperationsView.tsx` | System metrics, Redis cache flush, diagnostic checks | Health/readiness probe is real; resource metrics and logs are sample data |
+| `src/components/views/OperationsView.tsx` | System metrics, Redis cache flush, diagnostic checks | Production reads `/api/admin/operations/metrics` for real process/system memory, uptime, load average and DB health; CPU percentage, Redis, WebSocket and live logs remain unimplemented |
 | `src/components/views/SecurityView.tsx` | Audit logs, active session termination, IP firewall blacklist | Audit logs and authenticated-account sessions are real; global firewall/session APIs are unfinished |
 | `src/components/views/SettingsView.tsx` | Supported Kavenegar/Zarinpal provider settings are entered by super-admin and encrypted server-side |
 | `src/components/views/SalonSimulatorView.tsx` | Companion simulator embedded in the admin panel | Retain as an admin preview tool |
