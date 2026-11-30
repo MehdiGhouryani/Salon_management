@@ -47,6 +47,7 @@ export const BusinessesView: React.FC = () => {
   // Phase 13: production reads /api/admin/salons and mutates through the
   // audited admin endpoints. Demo mode keeps local preview records.
   const adminOps = useAdminOps(!isDemoMode);
+  const { salonsLoading, salonsError } = adminOps;
   const salons = isDemoMode ? demoSalons : (adminOps.salons as unknown as typeof demoSalons);
 
   const [search, setSearch] = useState('');
