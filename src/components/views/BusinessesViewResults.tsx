@@ -187,8 +187,8 @@ export const BusinessesViewResults: React.FC<BusinessesViewResultsProps> = ({
                 totalPages={totalPages}
                 totalItems={totalItems}
                 pageSize={pageSize}
-                onPageChange={setPage}
-                onLoadMore={page < totalPages ? () => onPageChange((p) => p + 1) : undefined}
+                onPageChange={onPageChange}
+                onLoadMore={page < totalPages ? () => onPageChange(page + 1) : undefined}
                 hasMore={page < totalPages}
                 itemLabel="سالن"
               />
@@ -288,8 +288,8 @@ export const BusinessesViewResults: React.FC<BusinessesViewResultsProps> = ({
                 totalPages={totalPages}
                 totalItems={totalItems}
                 pageSize={pageSize}
-                onPageChange={setPage}
-                onLoadMore={page < totalPages ? () => onPageChange((p) => p + 1) : undefined}
+                onPageChange={onPageChange}
+                onLoadMore={page < totalPages ? () => onPageChange(page + 1) : undefined}
                 hasMore={page < totalPages}
                 itemLabel="سالن"
               />
