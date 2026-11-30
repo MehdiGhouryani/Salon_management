@@ -14,6 +14,10 @@ import { createApp } from '../../server/app.ts';
 import { userRepository } from '../../server/repositories/userRepository.ts';
 import { sessionService } from '../../server/services/auth/sessionService.ts';
 import { bookingService } from '../../server/services/booking/bookingService.ts';
+import { nextTehranSaturday, shiftIsoDate } from '../helpers/bookingDates.ts';
+
+const OPS_BOOKING_DATE = nextTehranSaturday();
+const STATUS_BOOKING_DATE = shiftIsoDate(OPS_BOOKING_DATE, 7);
 
 let server: http.Server;
 let baseUrl: string;
@@ -54,13 +58,13 @@ beforeAll(async () => {
   // Seed two customers via real bookings (sal-101, Saturday, stf-101/srv-101)
   await bookingService.createBooking({
     salonId: 'sal-101', serviceId: 'srv-101', staffId: 'stf-101',
-    bookingDate: '2026-11-28', bookingTime: '10:30',
+    bookingDate: OPS_BOOKING_DATE, bookingTime: '10:30',
     clientName: 'مشتری نمونه یک', clientPhone: '09362000001',
     ipAddress: '127.0.0.1', userAgent: 'ops-test',
   });
   await bookingService.createBooking({
     salonId: 'sal-101', serviceId: 'srv-101', staffId: 'stf-101',
-    bookingDate: '2026-11-28', bookingTime: '14:00',
+    bookingDate: OPS_BOOKING_DATE, bookingTime: '14:00',
     clientName: 'مشتری نمونه دو', clientPhone: '09362000002',
     ipAddress: '127.0.0.1', userAgent: 'ops-test',
   });
@@ -244,7 +248,7 @@ describe('Status transitions & manual booking (Phase 10, integration)', () => {
   it('invalid transition: completed appointment cannot become cancelled (409)', async () => {
     const created = await bookingService.createBooking({
       salonId: 'sal-101', serviceId: 'srv-101', staffId: 'stf-101',
-      bookingDate: '2026-11-28', bookingTime: '17:00',
+      bookingDate: STATUS_BOOKING_DATE, bookingTime: '17:00',
       clientName: 'تست گذار وضعیت', clientPhone: '09362000003',
       ipAddress: '127.0.0.1', userAgent: 'ops-test',
     });
@@ -278,7 +282,7 @@ describe('Status transitions & manual booking (Phase 10, integration)', () => {
       body: JSON.stringify({
         clientName: 'رابطه نادرست', clientPhone: '09362000004',
         serviceId: 'srv-101', staffId: 't3-stf-1',
-        bookingDate: '2026-11-28', bookingTime: '10:00',
+        bookingDate: OPS_BOOKING_DATE, bookingTime: '10:00',
       }),
     });
     expect([404]).toContain(wrongStaff.status);

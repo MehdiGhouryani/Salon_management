@@ -24,9 +24,10 @@ import { bookingGrantService } from '../../server/services/auth/bookingGrantServ
 import { salonRepository } from '../../server/repositories/salonRepository.ts';
 import { appointmentRepository } from '../../server/repositories/appointmentRepository.ts';
 import { staffRepository } from '../../server/repositories/staffRepository.ts';
-import { nextTehranSaturday } from '../helpers/bookingDates.ts';
+import { nextTehranSaturday, shiftIsoDate } from '../helpers/bookingDates.ts';
 
 const BOOKING_DATE = nextTehranSaturday();
+const ALTERNATE_BOOKING_DATE = shiftIsoDate(BOOKING_DATE, 7);
 
 let server: http.Server;
 let baseUrl: string;
@@ -919,7 +920,7 @@ describe('Booking policy via HTTP (Phase 09)', () => {
 
     const created = await bookingService.createBooking({
       salonId: 'sal-101', serviceId: 'srv-101', staffId: 'stf-101',
-      bookingDate: BOOKING_DATE, bookingTime: '17:00',
+      bookingDate: ALTERNATE_BOOKING_DATE, bookingTime: '17:00',
       clientName: 'نوبت تکمیل‌شده', clientPhone: '09367778822',
       ipAddress: '127.0.0.1', userAgent: 'policy-probe',
     });
