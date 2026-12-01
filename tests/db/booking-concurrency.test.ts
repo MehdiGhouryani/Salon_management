@@ -19,6 +19,7 @@ let db: DbUnderTest;
 const BOOKING_DATE = nextTehranSaturday();
 const FRIDAY_DATE = shiftIsoDate(BOOKING_DATE, -1);
 const LEGACY_BOOKING_DATE = shiftIsoDate(BOOKING_DATE, 7);
+const DASHBOARD_BOOKING_DATE = shiftIsoDate(BOOKING_DATE, 14);
 
 describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL booking concurrency (real transactions)', () => {
   beforeAll(async () => {
@@ -114,12 +115,12 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL booking concurrency (real transac
          TO_CHAR(TIME '00:00' + (slot + 30) * INTERVAL '1 minute', 'HH24:MI'),
          10000, 'in_person', 'pending', 'pending', FALSE
        FROM generate_series(0, 104) AS slot`,
-      [db.fixtures.salonId, db.fixtures.serviceId, db.fixtures.staffId, BOOKING_DATE]
+      [db.fixtures.salonId, db.fixtures.serviceId, db.fixtures.staffId, DASHBOARD_BOOKING_DATE]
     );
 
     const dashboard = await db.appointmentRepository.findDashboardAppointments(
       db.fixtures.salonId,
-      BOOKING_DATE,
+      DASHBOARD_BOOKING_DATE,
       '00:00'
     );
 
