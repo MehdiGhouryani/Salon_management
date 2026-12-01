@@ -14,11 +14,11 @@ import { staffRepository } from '../../server/repositories/staffRepository.ts';
 
 describe('Salon filtered lists and counts (unit, in-memory)', () => {
   it('applies identical search/status filters before pagination and count', async () => {
-    const id = \`sal-filter-\${Date.now()}\`;
+    const id = `sal-filter-${Date.now()}`;
     const created = await salonRepository.create({
       id,
       slug: id,
-      name: \`سالن آزمایش فیلتر \${id}\`,
+      name: `سالن آزمایش فیلتر ${id}`,
       ownerName: 'مدیر آزمایشی',
       phone: '09370000888',
       province: 'تهران',

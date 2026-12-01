@@ -52,7 +52,7 @@ export function useAdminDashboard(range: DashboardTrendRange, enabled: boolean) 
     setLoading(true);
     setError('');
     try {
-      const result = await api.get<AdminDashboardResponse>(\`/api/admin/dashboard?range=\${range}\`);
+      const result = await api.get<AdminDashboardResponse>(`/api/admin/dashboard?range=${range}`);
       if (requestVersion.current === version) setData(result);
     } catch (err) {
       if (requestVersion.current === version) {

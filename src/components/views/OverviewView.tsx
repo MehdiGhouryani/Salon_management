@@ -45,7 +45,7 @@ const MetricCard: React.FC<{ label: string; value: string; description: string }
 );
 
 function formatTrendLabel(point: DashboardTrendPoint, granularity: 'day' | 'month'): string {
-  const date = new Date(\`\${point.date}T12:00:00\`);
+  const date = new Date(`${point.date}T12:00:00`);
   return new Intl.DateTimeFormat('fa-IR', {
     timeZone: 'Asia/Tehran',
     ...(granularity === 'month' ? { month: 'short' as const } : { day: 'numeric' as const, month: 'short' as const }),
@@ -116,8 +116,8 @@ export const OverviewView: React.FC = () => {
           label="سالن‌های شبکه"
           value={isDemoMode ? formatNumber(salons.length) : platform ? formatNumber(platform.totalSalons) : '—'}
           description={isDemoMode
-            ? \`\${toPersianDigits(demoActiveSalons.length)} فعال · \${toPersianDigits(demoPendingSalons.length)} در انتظار\`
-            : platform ? \`\${toPersianDigits(platform.activeSalons)} فعال · \${toPersianDigits(platform.pendingSalons)} در انتظار · \${toPersianDigits(platform.suspendedSalons)} تعلیق\` : 'آمار در دست دریافت'}
+            ? `${toPersianDigits(demoActiveSalons.length)} فعال · ${toPersianDigits(demoPendingSalons.length)} در انتظار`
+            : platform ? `${toPersianDigits(platform.activeSalons)} فعال · ${toPersianDigits(platform.pendingSalons)} در انتظار · ${toPersianDigits(platform.suspendedSalons)} تعلیق` : 'آمار در دست دریافت'}
         />
         <MetricCard
           label="کاربران"
@@ -129,7 +129,7 @@ export const OverviewView: React.FC = () => {
           value={isDemoMode ? formatNumber(demoAppointments) : appointmentSummary ? formatNumber(appointmentSummary.totalAppointments) : '—'}
           description={isDemoMode
             ? 'جمع اعداد نمونه سالن‌ها'
-            : appointmentSummary ? \`\${toPersianDigits(appointmentSummary.byStatus.completed)} تکمیل · \${toPersianDigits(appointmentSummary.byStatus.cancelled)} لغو · \${toPersianDigits(appointmentSummary.byStatus.noShow)} عدم مراجعه\` : 'تفکیک وضعیت در دست دریافت'}
+            : appointmentSummary ? `${toPersianDigits(appointmentSummary.byStatus.completed)} تکمیل · ${toPersianDigits(appointmentSummary.byStatus.cancelled)} لغو · ${toPersianDigits(appointmentSummary.byStatus.noShow)} عدم مراجعه` : 'تفکیک وضعیت در دست دریافت'}
         />
         <MetricCard
           label="متخصصان فعال"
@@ -171,7 +171,7 @@ export const OverviewView: React.FC = () => {
           <div>
             <h3 id="overview-trend-title" className="text-sm font-semibold text-text-main">روند نوبت و ارزش خدمات</h3>
             <p className="mt-1 text-[11px] text-text-muted">
-              {isDemoMode ? 'نمودار نمونه پیش‌نمایش' : dashboard.data ? \`\${toPersianDigits(dashboard.data.trend.startDate)} تا \${toPersianDigits(dashboard.data.trend.endDate)}\` : 'آمار بر اساس تاریخ رزرو'}
+              {isDemoMode ? 'نمودار نمونه پیش‌نمایش' : dashboard.data ? `${toPersianDigits(dashboard.data.trend.startDate)} تا ${toPersianDigits(dashboard.data.trend.endDate)}` : 'آمار بر اساس تاریخ رزرو'}
             </p>
           </div>
           <div role="group" aria-label="بازه نمودار" className="flex items-center gap-1 rounded-lg border border-border-subtle bg-subsurface p-1 text-[11px]">
@@ -182,7 +182,7 @@ export const OverviewView: React.FC = () => {
                 aria-pressed={range === item}
                 onClick={() => setRange(item)}
                 disabled={!isDemoMode && dashboard.loading}
-                className={\`rounded-md px-2.5 py-1.5 transition-colors disabled:opacity-50 \${range === item ? 'bg-surface font-semibold text-text-main shadow-xs' : 'text-text-muted hover:text-text-main'}\`}
+                className={`rounded-md px-2.5 py-1.5 transition-colors disabled:opacity-50 ${range === item ? 'bg-surface font-semibold text-text-main shadow-xs' : 'text-text-muted hover:text-text-main'}`}
               >
                 {RANGE_LABEL[item]}
               </button>
@@ -201,16 +201,16 @@ export const OverviewView: React.FC = () => {
               {!isDemoMode && <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-emerald-500" /> تسویه‌شده</span>}
             </div>
             <div className="mt-3 overflow-x-auto" dir="ltr">
-              <div className={\`flex h-44 items-end gap-2 pb-1 \${trendItems.length > 12 ? 'min-w-[760px]' : 'min-w-0'}\`}>
+              <div className={`flex h-44 items-end gap-2 pb-1 ${trendItems.length > 12 ? 'min-w-[760px]' : 'min-w-0'}`}>
                 {trendItems.map((point, index) => {
                   const showLabel = trendItems.length <= 12 || index === 0 || index === trendItems.length - 1 || index % 5 === 0;
                   const bookingHeight = point.bookingValue > 0 ? Math.max(3, (point.bookingValue / maxTrendValue) * 118) : 0;
                   const collectedHeight = !isDemoMode && point.collectedRevenue > 0 ? Math.max(3, (point.collectedRevenue / maxTrendValue) * 118) : 0;
                   return (
-                    <div key={\`\${point.date}-\${index}\`} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
-                      <div className="flex h-[124px] w-full items-end justify-center gap-0.5" title={\`\${formatCurrency(point.bookingValue, 'toman')} ارزش نوبت · \${formatNumber(point.appointments)} نوبت\`}>
-                        <div className="w-1/2 max-w-5 rounded-t-sm bg-brand/80 transition-[height]" style={{ height: \`\${bookingHeight}px\` }} />
-                        {!isDemoMode && <div className="w-1/2 max-w-5 rounded-t-sm bg-emerald-500/80 transition-[height]" style={{ height: \`\${collectedHeight}px\` }} />}
+                    <div key={`${point.date}-${index}`} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
+                      <div className="flex h-[124px] w-full items-end justify-center gap-0.5" title={`${formatCurrency(point.bookingValue, 'toman')} ارزش نوبت · ${formatNumber(point.appointments)} نوبت`}>
+                        <div className="w-1/2 max-w-5 rounded-t-sm bg-brand/80 transition-[height]" style={{ height: `${bookingHeight}px` }} />
+                        {!isDemoMode && <div className="w-1/2 max-w-5 rounded-t-sm bg-emerald-500/80 transition-[height]" style={{ height: `${collectedHeight}px` }} />}
                       </div>
                       <span className="h-4 whitespace-nowrap text-[9px] text-text-muted">{showLabel ? (isDemoMode ? point.date : formatTrendLabel(point, dashboard.data?.trend.granularity || 'day')) : ''}</span>
                     </div>
@@ -228,7 +228,7 @@ export const OverviewView: React.FC = () => {
           <div>
             <h3 id="overview-pending-title" className="text-sm font-semibold text-text-main">سالن‌های منتظر تصمیم</h3>
             <p className="mt-1 text-[11px] text-text-muted">
-              {queue ? \`\${toPersianDigits(queue.total)} سالن در انتظار بررسی\` : dashboard.loading ? 'در حال دریافت…' : 'آمار در دسترس نیست'}
+              {queue ? `${toPersianDigits(queue.total)} سالن در انتظار بررسی` : dashboard.loading ? 'در حال دریافت…' : 'آمار در دسترس نیست'}
             </p>
           </div>
           <button type="button" onClick={() => setActiveTab('businesses')} className="text-xs font-semibold text-text-main hover:underline">همه سالن‌ها</button>
