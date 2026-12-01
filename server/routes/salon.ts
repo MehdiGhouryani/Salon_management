@@ -136,11 +136,19 @@ salonRouter.get('/dashboard/overview', async (req: Request, res: Response): Prom
     : tehranTodayIso();
 
   try {
-    const [allSalonAppointments, workingHours, staffList] = await Promise.all([
-      appointmentRepository.findBySalonId(salonId),
+    const currentTimeTehran = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Tehran',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).format(new Date());
+
+    const [dashboardAppointments, workingHours, staffList] = await Promise.all([
+      appointmentRepository.findDashboardAppointments(salonId, targetDateStr, currentTimeTehran),
       salonRepository.getWorkingHours(salonId),
       staffRepository.findBySalonId(salonId, true),
     ]);
+    const { todayAppointments, upcomingAppointments } = dashboardAppointments;
 
     // Saturday-first weekday of the canonical target date (TZ-independent)
     const dayOfWeek = requestedDate
@@ -151,10 +159,6 @@ salonRouter.get('/dashboard/overview', async (req: Request, res: Response): Prom
     // Filter appointments for target date — canonical Gregorian comparison
     // (in-memory rows store canonical strings since Phase 06; legacy Jalali
     // strings from older dev sessions no longer alias the same day).
-    const todayAppointments = allSalonAppointments.filter(
-      (a) => (a.booking_date_greg || a.booking_date) === targetDateStr
-    );
-
     const completedAppts = todayAppointments.filter((a) => a.status === 'completed');
     const confirmedAppts = todayAppointments.filter((a) => a.status === 'confirmed');
     const pendingAppts = todayAppointments.filter((a) => a.status === 'pending');
@@ -211,27 +215,7 @@ salonRouter.get('/dashboard/overview', async (req: Request, res: Response): Prom
       },
       urgentActions,
       // Phase 10: next confirmed/pending appointments from Tehran-now onward
-      upcomingAppointments: allSalonAppointments
-        .filter(
-          (a) =>
-            ['pending', 'confirmed'].includes(a.status) &&
-            ((a.booking_date_greg || a.booking_date) > targetDateStr ||
-              ((a.booking_date_greg || a.booking_date) === targetDateStr &&
-                (a.booking_time || '') >= String(
-                  new Intl.DateTimeFormat('en-GB', {
-                    timeZone: 'Asia/Tehran',
-                    hour: '2-digit',
-                    minute: '2-digit',
-                    hourCycle: 'h23',
-                  }).format(new Date())
-                )))
-        )
-        .sort((a, b) =>
-          `${(a.booking_date_greg || a.booking_date)} ${a.booking_time}`.localeCompare(
-            `${(b.booking_date_greg || b.booking_date)} ${b.booking_time}`
-          )
-        )
-        .slice(0, 10),
+      upcomingAppointments,
       todayAppointments: todayAppointments.map((a) => ({
         id: a.id,
         trackingCode: a.tracking_code,

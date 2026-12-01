@@ -224,6 +224,97 @@ export const appointmentRepository = {
   },
 
   /**
+   * Fetches only the rows required by the salon dashboard:
+   * every appointment on the target day plus the next 10 pending/confirmed
+   * appointments from the current Tehran time onward. This avoids loading an
+   * arbitrary first page of the salon's full appointment history.
+   */
+  async findDashboardAppointments(
+    salonId: string,
+    targetDate: string,
+    currentTime: string,
+    client?: PoolClient
+  ): Promise<{ todayAppointments: DbAppointment[]; upcomingAppointments: DbAppointment[] }> {
+    if (!isDatabaseConfigured()) {
+      const salonAppointments = Array.from(inMemoryAppointments.values()).filter(
+        (appointment) => appointment.salon_id === salonId
+      );
+      const dateOf = (appointment: DbAppointment) =>
+        appointment.booking_date_greg || appointment.booking_date;
+      const todayAppointments = salonAppointments.filter(
+        (appointment) => dateOf(appointment) === targetDate
+      );
+      const upcomingAppointments = salonAppointments
+        .filter((appointment) =>
+          ['pending', 'confirmed'].includes(appointment.status) &&
+          (dateOf(appointment) > targetDate ||
+            (dateOf(appointment) === targetDate && appointment.booking_time >= currentTime))
+        )
+        .sort((a, b) =>
+          `${dateOf(a)} ${a.booking_time}`.localeCompare(`${dateOf(b)} ${b.booking_time}`)
+        )
+        .slice(0, 10);
+
+      return { todayAppointments, upcomingAppointments };
+    }
+
+    // A single round-trip returns the full target-day set and a bounded
+    // upcoming set. The canonical DATE predicates preserve use of the
+    // salon/date indexes; the NULL fallback covers legacy ISO text dates.
+    const result = await query<DbAppointment & { dashboard_group: number }>(
+      `WITH today_rows AS (
+         SELECT a.*
+         FROM appointments a
+         WHERE a.salon_id = $1
+           AND (
+             a.booking_date_greg = $2::date
+             OR (a.booking_date_greg IS NULL AND a.booking_date = $2)
+           )
+       ),
+       upcoming_rows AS (
+         SELECT a.*
+         FROM appointments a
+         WHERE a.salon_id = $1
+           AND a.status IN ('pending', 'confirmed')
+           AND (
+             a.booking_date_greg > $2::date
+             OR (a.booking_date_greg = $2::date AND a.booking_time::time >= $3::time)
+             OR (a.booking_date_greg IS NULL AND a.booking_date > $2)
+             OR (
+               a.booking_date_greg IS NULL
+               AND a.booking_date = $2
+               AND a.booking_time::time >= $3::time
+             )
+           )
+         ORDER BY COALESCE(a.booking_date_greg::text, a.booking_date) ASC, a.booking_time ASC
+         LIMIT 10
+       ),
+       dashboard_rows AS (
+         SELECT today_rows.*, 0::int AS dashboard_group FROM today_rows
+         UNION ALL
+         SELECT upcoming_rows.*, 1::int AS dashboard_group FROM upcoming_rows
+       )
+       SELECT *
+       FROM dashboard_rows
+       ORDER BY dashboard_group ASC,
+                COALESCE(booking_date_greg::text, booking_date) ASC,
+                booking_time ASC`,
+      [salonId, targetDate, currentTime],
+      client
+    );
+
+    const todayAppointments: DbAppointment[] = [];
+    const upcomingAppointments: DbAppointment[] = [];
+    for (const row of result.rows) {
+      const { dashboard_group: group, ...appointment } = row;
+      if (group === 0) todayAppointments.push(appointment);
+      else upcomingAppointments.push(appointment);
+    }
+
+    return { todayAppointments, upcomingAppointments };
+  },
+
+  /**
    * Checks an exact active duplicate without loading the customer's booking history.
    * bookingDate is canonicalized at the repository boundary for database consistency.
    */

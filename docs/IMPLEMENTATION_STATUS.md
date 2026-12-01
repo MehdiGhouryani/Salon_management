@@ -513,3 +513,14 @@ explicitly unverified against the real telco.
 | CI pipeline execution | **NOT TESTED** — branch unpushed by rule |
 | Horizontal-scale shared rate limiter (Redis) | **NOT IMPLEMENTED** — documented single-process scope |
 | Payments (Zarinpal/Shaparak) | **NOT IMPLEMENTED** — out of Phase 18 scope |
+
+
+---
+
+## Dashboard data-access optimization — 2026-12-01
+
+- `GET /api/salon/:salonId/dashboard/overview` no longer loads the first 100 rows of a salon's entire appointment history and derives the daily metrics from that incomplete page.
+- New `appointmentRepository.findDashboardAppointments` returns every appointment for the requested Tehran-calendar day and a separately bounded, ordered list of the next 10 pending/confirmed appointments.
+- PostgreSQL uses one round-trip with canonical DATE predicates and a legacy ISO-text fallback; the in-memory adapter preserves the same day and upcoming selection rules.
+- Regression coverage inserts 105 appointments for one day and asserts that all 105 appear in the day result while only the earliest 10 upcoming rows are returned.
+- This change does not alter authorization, tenant scoping, booking writes, or booking concurrency locks.

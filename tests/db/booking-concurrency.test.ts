@@ -94,6 +94,44 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL booking concurrency (real transac
     )).toBe(false);
   });
 
+  it('dashboard query returns every target-day row and only the next 10 upcoming rows', async () => {
+    // The previous dashboard path used findBySalonId()'s default 100-row page,
+    // which silently truncated daily counts on busy salons.
+    await db.raw.query(
+      `INSERT INTO appointments (
+         id, tracking_code, salon_id, service_id, staff_id,
+         client_name, client_phone, booking_date, booking_date_greg,
+         booking_time, end_time, price, payment_method, payment_status, status, is_demo
+       )
+       SELECT
+         't3-dashboard-' || slot::text,
+         'T3-DASH-' || slot::text,
+         $1, $2, $3,
+         'مشتری داشبورد ' || slot::text,
+         '0937000' || LPAD(slot::text, 4, '0'),
+         $4, $4::date,
+         TO_CHAR(TIME '00:00' + slot * INTERVAL '1 minute', 'HH24:MI'),
+         TO_CHAR(TIME '00:00' + (slot + 30) * INTERVAL '1 minute', 'HH24:MI'),
+         10000, 'in_person', 'pending', 'pending', FALSE
+       FROM generate_series(0, 104) AS slot`,
+      [db.fixtures.salonId, db.fixtures.serviceId, db.fixtures.staffId, BOOKING_DATE]
+    );
+
+    const dashboard = await db.appointmentRepository.findDashboardAppointments(
+      db.fixtures.salonId,
+      BOOKING_DATE,
+      '00:00'
+    );
+
+    expect(dashboard.todayAppointments).toHaveLength(105);
+    expect(dashboard.upcomingAppointments).toHaveLength(10);
+    expect(dashboard.upcomingAppointments.map((appointment: any) => appointment.booking_time)).toEqual(
+      Array.from({ length: 10 }, (_, minute) =>
+        `00:${String(minute).padStart(2, '0')}`
+      )
+    );
+  });
+
   it('exact-slot race: 5 simultaneous createBooking calls for one slot → exactly 1 succeeds', async () => {
     const phoneBases = ['09370000201', '09370000202', '09370000203', '09370000204', '09370000205'];
 
