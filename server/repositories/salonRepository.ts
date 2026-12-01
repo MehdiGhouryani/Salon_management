@@ -308,13 +308,13 @@ export const salonRepository = {
     const values: any[] = [];
     let idx = 1;
 
-    if (filter.status) { conditions.push(`status = ${idx++}`); values.push(filter.status); }
-    if (filter.plan) { conditions.push(`plan = ${idx++}`); values.push(filter.plan); }
-    if (filter.city && filter.city !== 'همه شهرها') { conditions.push(`city LIKE ${idx++}`); values.push(`%${filter.city}%`); }
-    if (filter.province) { conditions.push(`province = ${idx++}`); values.push(filter.province); }
-    if (filter.category && filter.category !== 'all') { conditions.push(`category LIKE ${idx++}`); values.push(`%${filter.category}%`); }
+    if (filter.status) { conditions.push(`status = $${idx++}`); values.push(filter.status); }
+    if (filter.plan) { conditions.push(`plan = $${idx++}`); values.push(filter.plan); }
+    if (filter.city && filter.city !== 'همه شهرها') { conditions.push(`city LIKE $${idx++}`); values.push(`%${filter.city}%`); }
+    if (filter.province) { conditions.push(`province = $${idx++}`); values.push(filter.province); }
+    if (filter.category && filter.category !== 'all') { conditions.push(`category LIKE $${idx++}`); values.push(`%${filter.category}%`); }
     if (filter.search) {
-      conditions.push(`(name ILIKE ${idx} OR city ILIKE ${idx} OR address ILIKE ${idx} OR owner_name ILIKE ${idx})`);
+      conditions.push(`(name ILIKE $${idx} OR city ILIKE $${idx} OR address ILIKE $${idx} OR owner_name ILIKE $${idx})`);
       values.push(`%${filter.search}%`); idx++;
     }
 
