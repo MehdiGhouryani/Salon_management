@@ -10,6 +10,7 @@ import { userRepository } from '../repositories/userRepository.ts';
 import { appointmentRepository, type PlatformDashboardRange } from '../repositories/appointmentRepository.ts';
 import { staffRepository } from '../repositories/staffRepository.ts';
 import { subscriptionRepository } from '../repositories/subscriptionRepository.ts';
+import { supportTicketRepository } from '../repositories/supportTicketRepository.ts';
 import { isDatabaseConfigured } from '../db/pool.ts';
 import { adminSalonsRouter } from './adminSalons.ts';
 import { adminUsersRouter } from './adminUsers.ts';
@@ -42,12 +43,13 @@ adminRouter.get('/dashboard', async (req: Request, res: Response): Promise<void>
   }
   try {
     const range = requestedRange as PlatformDashboardRange;
-    const [salonCounts, totalUsers, activeStaffCount, appointments, pendingSalons] = await Promise.all([
+    const [salonCounts, totalUsers, activeStaffCount, appointments, pendingSalons, supportTicketCounts] = await Promise.all([
       salonRepository.getPlatformStatusCounts(),
       userRepository.count(),
       staffRepository.countActiveAll(),
       appointmentRepository.getPlatformDashboardMetrics(range),
       salonRepository.findAll({ status: 'pending', limit: 5, offset: 0 }),
+      supportTicketRepository.getPlatformStatusCounts(),
     ]);
     const pendingSalonIds = pendingSalons.map((salon) => salon.id);
     const [bookingAggregates, staffCounts] = await Promise.all([
@@ -63,6 +65,7 @@ adminRouter.get('/dashboard', async (req: Request, res: Response): Promise<void>
         trialSalons: salonCounts.trial, totalUsers, activeStaffCount,
       },
       appointments: appointments.summary,
+      supportTickets: supportTicketCounts,
       trend: {
         range: appointments.range, granularity: appointments.granularity,
         startDate: appointments.startDate, endDate: appointments.endDate, items: appointments.series,

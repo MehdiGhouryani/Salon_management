@@ -32,6 +32,13 @@ export interface AdminDashboardResponse {
     bookingValueThisMonth: number;
     collectedRevenueThisMonth: number;
   };
+  supportTickets: {
+    total: number;
+    open: number;
+    inProgress: number;
+    resolved: number;
+    closed: number;
+  };
   trend: {
     range: DashboardTrendRange;
     granularity: 'day' | 'month';

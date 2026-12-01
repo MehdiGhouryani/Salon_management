@@ -55,6 +55,7 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL support ticket persistence', () =
   });
 
   it('persists the ticket, conversation, lifecycle and salon tenant boundary', async () => {
+    const beforeCounts = await supportTicketRepository.getPlatformStatusCounts();
     const created = await withTransaction(async (client) => {
       const ticket = await supportTicketRepository.create({
         salonId: db.fixtures.salonId,
@@ -98,8 +99,17 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL support ticket persistence', () =
     expect(await supportTicketRepository.findById(ticketId, 't3-salon-other')).toBeNull();
     expect(await supportTicketRepository.count({ salonId: db.fixtures.salonId })).toBeGreaterThan(0);
 
+    const inProgressCounts = await supportTicketRepository.getPlatformStatusCounts();
+    expect(inProgressCounts.total).toBe(beforeCounts.total + 1);
+    expect(inProgressCounts.inProgress).toBe(beforeCounts.inProgress + 1);
+
     await supportTicketRepository.updateStatus(ticketId, 'resolved');
     const resolved = await supportTicketRepository.findById(ticketId);
     expect(resolved?.status).toBe('resolved');
+
+    const resolvedCounts = await supportTicketRepository.getPlatformStatusCounts();
+    expect(resolvedCounts.total).toBe(beforeCounts.total + 1);
+    expect(resolvedCounts.inProgress).toBe(beforeCounts.inProgress);
+    expect(resolvedCounts.resolved).toBe(beforeCounts.resolved + 1);
   });
 });

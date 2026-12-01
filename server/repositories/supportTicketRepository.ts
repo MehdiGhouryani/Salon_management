@@ -53,6 +53,14 @@ export interface SupportTicketFilter {
   offset?: number;
 }
 
+export interface SupportTicketStatusCounts {
+  total: number;
+  open: number;
+  inProgress: number;
+  resolved: number;
+  closed: number;
+}
+
 const inMemoryTickets = new Map<string, DbSupportTicket>();
 
 function normalizeMessage(row: any): SupportTicketMessage {
@@ -157,6 +165,47 @@ export const supportTicketRepository = {
   async findById(id: string, salonId?: string, client?: PoolClient): Promise<DbSupportTicket | null> {
     const rows = await this.findAll({ id, salonId, limit: 1 }, client);
     return rows[0] || null;
+  },
+
+  /** Platform-wide ticket counts; one aggregate query avoids loading ticket bodies. */
+  async getPlatformStatusCounts(client?: PoolClient): Promise<SupportTicketStatusCounts> {
+    if (!isDatabaseConfigured()) {
+      const counts: SupportTicketStatusCounts = {
+        total: 0, open: 0, inProgress: 0, resolved: 0, closed: 0,
+      };
+      for (const ticket of inMemoryTickets.values()) {
+        counts.total += 1;
+        if (ticket.status === 'in_progress') counts.inProgress += 1;
+        else counts[ticket.status] += 1;
+      }
+      return counts;
+    }
+
+    const result = await query<{
+      total: string;
+      open: string;
+      in_progress: string;
+      resolved: string;
+      closed: string;
+    }>(
+      `SELECT
+         COUNT(*)::text AS total,
+         COUNT(*) FILTER (WHERE status = 'open')::text AS open,
+         COUNT(*) FILTER (WHERE status = 'in_progress')::text AS in_progress,
+         COUNT(*) FILTER (WHERE status = 'resolved')::text AS resolved,
+         COUNT(*) FILTER (WHERE status = 'closed')::text AS closed
+       FROM support_tickets`,
+      [],
+      client
+    );
+    const row = result.rows[0];
+    return {
+      total: Number.parseInt(row?.total || '0', 10),
+      open: Number.parseInt(row?.open || '0', 10),
+      inProgress: Number.parseInt(row?.in_progress || '0', 10),
+      resolved: Number.parseInt(row?.resolved || '0', 10),
+      closed: Number.parseInt(row?.closed || '0', 10),
+    };
   },
 
   async count(filter: SupportTicketFilter = {}, client?: PoolClient): Promise<number> {

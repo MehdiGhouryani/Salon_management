@@ -193,6 +193,16 @@ describe('Admin API security & RBAC over HTTP (integration)', () => {
       totalUsers: expect.any(Number), activeStaffCount: expect.any(Number),
     });
     expect(data.appointments.totalAppointments).toEqual(expect.any(Number));
+    expect(data.supportTickets).toMatchObject({
+      total: expect.any(Number),
+      open: expect.any(Number),
+      inProgress: expect.any(Number),
+      resolved: expect.any(Number),
+      closed: expect.any(Number),
+    });
+    expect(data.supportTickets.total).toBe(
+      data.supportTickets.open + data.supportTickets.inProgress + data.supportTickets.resolved + data.supportTickets.closed
+    );
     expect(data.appointments.byStatus).toMatchObject({
       pending: expect.any(Number), confirmed: expect.any(Number), completed: expect.any(Number),
       cancelled: expect.any(Number), noShow: expect.any(Number),

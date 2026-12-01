@@ -65,6 +65,7 @@ export const OverviewView: React.FC = () => {
 
   const platform = dashboard.data?.platform;
   const appointmentSummary = dashboard.data?.appointments;
+  const supportTicketCounts = dashboard.data?.supportTickets;
   const queue = isDemoMode
     ? { total: demoPendingSalons.length, items: demoPendingSalons.slice(0, 5) }
     : dashboard.data?.pendingQueue;
@@ -274,6 +275,40 @@ export const OverviewView: React.FC = () => {
           </>
         )}
       </section>
+
+      {!isDemoMode && (
+        <section aria-labelledby="overview-operations-title" className="rounded-2xl border border-border-default bg-surface p-4 sm:p-5">
+          <div className="border-b border-border-subtle pb-3">
+            <h3 id="overview-operations-title" className="text-sm font-semibold text-text-main">وضعیت پشتیبانی و پیامک</h3>
+            <p className="mt-1 text-[11px] text-text-muted">آمار پشتیبانی از پایگاه داده؛ وضعیت رهگیری پیامک بر اساس قابلیت‌های فعلی سامانه</p>
+          </div>
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="rounded-xl bg-subsurface px-4 py-3">
+              <p className="text-xs text-text-muted">تیکت‌های فعال (باز + در حال پیگیری)</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums text-text-main">
+                {supportTicketCounts ? formatNumber(supportTicketCounts.open + supportTicketCounts.inProgress) : '—'}
+              </p>
+              <p className="mt-1 text-[11px] text-text-muted">
+                {supportTicketCounts
+                  ? toPersianDigits(supportTicketCounts.open) + ' باز · ' + toPersianDigits(supportTicketCounts.inProgress) + ' در حال پیگیری'
+                  : 'آمار در دست دریافت'}
+              </p>
+              <p className="mt-1 text-[11px] text-text-muted">
+                {supportTicketCounts
+                  ? toPersianDigits(supportTicketCounts.resolved) + ' حل‌شده · ' + toPersianDigits(supportTicketCounts.closed) + ' بسته'
+                  : '—'}
+              </p>
+            </div>
+            <div className="rounded-xl bg-subsurface px-4 py-3">
+              <p className="text-xs text-text-muted">رهگیری ارسال پیامک</p>
+              <p className="mt-1 text-lg font-semibold text-text-main">آمار ثبت نمی‌شود</p>
+              <p className="mt-1 text-[11px] leading-relaxed text-text-muted">
+                نتیجه ارسال پیامک در پایگاه داده ذخیره نمی‌شود؛ بنابراین تعداد ارسال‌های موفق، ناموفق و پیامک‌های در صف فعلاً قابل گزارش نیست.
+              </p>
+            </div>
+          </div>
+        </section>
+      )}
 
       <section aria-labelledby="overview-pending-title" className="rounded-2xl border border-border-default bg-surface p-4 sm:p-5">
         <div className="flex items-center justify-between gap-3 border-b border-border-subtle pb-3">
