@@ -117,7 +117,7 @@ test('salon member logs in, reads real dashboard, books walk-in, settles it', as
   // Time is a slot-button grid — pick the first slot (tomorrow, all future).
   await page.getByRole('button', { name: '۱۴:۳۰' }).click();
 
-  await page.getByRole('button', { name: 'ثبت نوبت' }).click();
+  await page.getByRole('button', { name: 'ثبت نوبت', exact: true }).click();
   await page.waitForTimeout(2000);
 
   // The booking appears in the real appointments list (server-persisted)
