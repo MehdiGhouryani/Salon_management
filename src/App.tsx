@@ -83,7 +83,7 @@ const AdminLayout: React.FC = () => {
         <Header />
 
         {/* Scrollable Content Body */}
-        <main className="flex-1 overflow-y-auto p-3 sm:p-6 lg:p-8 bg-[var(--bg-canvas)]">
+        <main tabIndex={0} className="flex-1 overflow-y-auto p-3 sm:p-6 lg:p-8 bg-[var(--bg-canvas)]">
           <div className="max-w-7xl mx-auto space-y-5">
             {/* The active admin view. Navigation lives in the sidebar only. */}
             <Suspense fallback={<LoadingFallback message="در حال بارگذاری بخش مدیریتی..." />}>

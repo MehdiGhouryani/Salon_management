@@ -111,7 +111,6 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL repositories — migrations & per
     expect(scopedServices.map((service: any) => service.id)).toEqual([db.fixtures.serviceId]);
   });
 
-  it('reads rows created outside the repository layer (memory-fallback tripwire)', async () => {
   it('aggregates live dashboard amounts separately from cancellations and demo rows', async () => {
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran' }).format(new Date());
     const before = await db.appointmentRepository.getPlatformDashboardMetrics('7d');
@@ -138,12 +137,15 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL repositories — migrations & per
     expect(after.summary.byStatus.cancelled - before.summary.byStatus.cancelled).toBe(1);
     expect(after.summary.bookingValueThisMonth - before.summary.bookingValueThisMonth).toBe(330000);
     expect(after.summary.collectedRevenueThisMonth - before.summary.collectedRevenueThisMonth).toBe(220000);
-    const point = after.series.find((item) => item.date === today);
+    const point = (after.series as Array<{ date: string; appointments: number; cancelled: number; bookingValue: number; collectedRevenue: number }>).find((item) => item.date === today);
     expect(point?.appointments).toBe(2);
     expect(point?.cancelled).toBe(1);
     expect(point?.bookingValue).toBe(330000);
     expect(point?.collectedRevenue).toBe(220000);
   });
+
+  it('reads rows created outside the repository layer (memory-fallback tripwire)', async () => {
+
 
 
     // Row inserted ONLY via raw SQL — the in-memory adapter could never see it.

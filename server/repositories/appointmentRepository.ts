@@ -1142,17 +1142,18 @@ export const appointmentRepository = {
   },
 };
 
-/** Today's date in Asia/Tehran as YYYY-MM-DD (the platform business timezone). */
-function tehranToday(): string {function shiftIsoDate(date: string, days: number): string {
+function shiftIsoDate(date: string, days: number): string {
   const [year, month, day] = date.split('-').map(Number);
   return new Date(Date.UTC(year, month - 1, day + days, 12)).toISOString().slice(0, 10);
 }
+
 function shiftIsoMonth(date: string, months: number): string {
   const [year, month] = date.split('-').map(Number);
   return new Date(Date.UTC(year, month - 1 + months, 1, 12)).toISOString().slice(0, 10);
 }
 
-
+/** Today's date in Asia/Tehran as YYYY-MM-DD (the platform business timezone). */
+function tehranToday(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran' }).format(new Date());
 }
 

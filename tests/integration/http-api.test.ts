@@ -174,7 +174,6 @@ describe('Admin API security & RBAC over HTTP (integration)', () => {
     expect(typeof data.platform.activeStaffCount === 'number').toBe(true);
   });
 
-  it('exposes real runtime metrics only to an authenticated super admin', async () => {
   it('serves the real dashboard contract and validates the selected period', async () => {
     const anonymous = await fetch(`${baseUrl}/api/admin/dashboard?range=30d`);
     expect(anonymous.status).toBe(401);
@@ -203,6 +202,9 @@ describe('Admin API security & RBAC over HTTP (integration)', () => {
     expect(data.pendingQueue.total).toBe(data.platform.pendingSalons);
     expect(data.pendingQueue.items.length).toBeLessThanOrEqual(5);
   });
+
+  it('exposes real runtime metrics only to an authenticated super admin', async () => {
+
 
 
     const anonymous = await fetch(`${baseUrl}/api/admin/operations/metrics`);
@@ -316,8 +318,8 @@ describe('Admin API security & RBAC over HTTP (integration)', () => {
       planExpiry: new Date('2027-01-01'),
     }).catch(() => {});
 
-    // Two paid appointments inside the CURRENT Asia/Tehran month:
-    // one confirmed + one completed → both count toward monthly revenue.
+    // One confirmed but not yet collected, and one completed + settled appointment
+    // inside the CURRENT Asia/Tehran month. Only the latter counts as collected revenue.
     const tehranToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran' }).format(new Date());
     const monthStart = `${tehranToday.slice(0, 7)}-01`;
     const [y, m] = monthStart.split('-').map(Number);
@@ -347,6 +349,7 @@ describe('Admin API security & RBAC over HTTP (integration)', () => {
       bookingDate: monthStart,
       bookingTime: '12:00',
       price: 300000,
+      paymentStatus: 'paid_in_person',
       status: 'completed',
     });
     // A cancelled appointment adds to the total count but NOT to revenue.
@@ -374,7 +377,7 @@ describe('Admin API security & RBAC over HTTP (integration)', () => {
     const data = await res.json();
     const salon = (data.salons || []).find((s: any) => s.id === salonId);
     expect(salon).toBeTruthy();
-    expect(salon.monthlyRevenue).toBe(800000); // 500000 confirmed + 300000 completed
+    expect(salon.monthlyRevenue).toBe(300000); // only the completed + paid_in_person appointment is collected
     expect(salon.totalAppointments).toBe(3); // includes the cancelled row
     expect(salon.activeStaffCount).toBe(1); // inactive staff excluded
   });
