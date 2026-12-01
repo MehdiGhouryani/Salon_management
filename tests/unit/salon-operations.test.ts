@@ -12,6 +12,31 @@ import { appointmentRepository } from '../../server/repositories/appointmentRepo
 import { serviceRepository } from '../../server/repositories/serviceRepository.ts';
 import { staffRepository } from '../../server/repositories/staffRepository.ts';
 
+describe('Salon filtered lists and counts (unit, in-memory)', () => {
+  it('applies identical search/status filters before pagination and count', async () => {
+    const id = \`sal-filter-\${Date.now()}\`;
+    const created = await salonRepository.create({
+      id,
+      slug: id,
+      name: \`سالن آزمایش فیلتر \${id}\`,
+      ownerName: 'مدیر آزمایشی',
+      phone: '09370000888',
+      province: 'تهران',
+      city: 'تهران',
+      address: 'نشانی آزمایشی',
+      status: 'pending',
+      plan: 'silver',
+      planExpiry: new Date('2027-01-01'),
+    });
+
+    const filter = { status: 'pending' as const, search: id, limit: 1, offset: 0 };
+    const firstPage = await salonRepository.findAll(filter);
+    expect(firstPage.map((salon) => salon.id)).toEqual([created.id]);
+    expect(await salonRepository.count({ status: 'pending', search: id })).toBe(1);
+    expect(await salonRepository.findAll({ ...filter, offset: 1 })).toEqual([]);
+  });
+});
+
 describe('Staff-based daily capacity', () => {
   it('uses per-staff overrides, inherits salon hours, and excludes closed staff', async () => {
     const { calculateStaffCapacity } = await import('../../server/utils/salonCapacity.ts');

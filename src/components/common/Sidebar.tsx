@@ -90,6 +90,7 @@ export const Sidebar: React.FC = React.memo(() => {
   const {
     activeTab,
     setActiveTab,
+    isDemoMode,
     salons,
     messages,
     tickets,
@@ -115,7 +116,7 @@ export const Sidebar: React.FC = React.memo(() => {
           id: 'businesses',
           title: 'سالن‌ها و مراکز',
           icon: Store,
-          badge: pendingSalons > 0 ? pendingSalons : undefined,
+          badge: isDemoMode && pendingSalons > 0 ? pendingSalons : undefined,
           badgeType: 'warning',
         },
         {
@@ -137,14 +138,14 @@ export const Sidebar: React.FC = React.memo(() => {
           id: 'messages',
           title: 'پیامک و دیسپچ',
           icon: MessageSquare,
-          badge: failedMessages > 0 ? failedMessages : undefined,
+          badge: isDemoMode && failedMessages > 0 ? failedMessages : undefined,
           badgeType: 'error',
         },
         {
           id: 'support',
           title: 'مرکز پشتیبانی',
           icon: HelpCircle,
-          badge: openTickets > 0 ? openTickets : undefined,
+          badge: isDemoMode && openTickets > 0 ? openTickets : undefined,
           badgeType: 'info',
         },
         {
