@@ -165,12 +165,14 @@ export const smsBroadcastRepository = {
 
   async markStaleSendingAsUnknown(): Promise<number> {
     requireDatabase();
-    const result = await query(
+    const result = await query<{ campaign_id: string }>(
       `UPDATE sms_broadcast_recipients
        SET status = 'unknown', error_code = 'SMS_DISPATCH_INTERRUPTED', updated_at = NOW()
        WHERE status = 'sending' AND updated_at < NOW() - INTERVAL '5 minutes'
-       RETURNING id`
+       RETURNING campaign_id`
     );
+    const campaignIds = [...new Set(result.rows.map((row) => row.campaign_id))];
+    await Promise.all(campaignIds.map((campaignId) => this.refreshCampaignStatus(campaignId)));
     return result.rowCount || 0;
   },
 

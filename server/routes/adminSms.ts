@@ -33,6 +33,7 @@ adminSmsRouter.get('/sms/overview', async (_req: Request, res: Response): Promis
 adminSmsRouter.get('/sms/campaigns/:campaignId', async (req: Request, res: Response): Promise<void> => {
   if (!requireQueueDatabase(res)) return;
   try {
+    await smsBroadcastRepository.markStaleSendingAsUnknown();
     const campaign = await smsBroadcastRepository.getCampaign(String(req.params.campaignId));
     if (!campaign) { res.status(404).json({ error: 'SMS_CAMPAIGN_NOT_FOUND', message: 'صف ارسال مورد نظر پیدا نشد.' }); return; }
     const recipients = await smsBroadcastRepository.getRecipients(campaign.id, 100, 0);
