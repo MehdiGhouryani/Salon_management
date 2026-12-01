@@ -324,7 +324,7 @@ describe('Appointments pagination & overview (Phase 10, integration)', () => {
       (row) => row.staff_id === null && row.day_of_week === weekday
     );
     const activeStaff = await staffRepository.findBySalonId('sal-101', true);
-    const originalMinutes = activeStaff.reduce((sum, member) => {
+    const originalSlots = activeStaff.reduce((sum, member) => {
       const specific = previousHours.find(
         (row) => row.staff_id === member.id && row.day_of_week === weekday
       );
@@ -332,21 +332,24 @@ describe('Appointments pagination & overview (Phase 10, integration)', () => {
       if (!effective || effective.is_closed) return sum;
       const [startHour, startMinute] = effective.start_time.split(':').map(Number);
       const [endHour, endMinute] = effective.end_time.split(':').map(Number);
-      return sum + Math.max(0, endHour * 60 + endMinute - startHour * 60 - startMinute);
+      const duration = endHour * 60 + endMinute - startHour * 60 - startMinute;
+      return sum + Math.floor(Math.max(0, duration) / 60);
     }, 0);
     const staffOriginal = previousStaffHours.find((row) => row.dayOfWeek === weekday);
-    const replacementMinutes = 4 * 60;
-    const expectedSlots = Math.floor((
-      originalMinutes -
-      (staffOriginal && !staffOriginal.isClosed
-        ? (Number(staffOriginal.endTime.slice(0, 2)) * 60 + Number(staffOriginal.endTime.slice(3, 5))) -
-          (Number(staffOriginal.startTime.slice(0, 2)) * 60 + Number(staffOriginal.startTime.slice(3, 5)))
-        : (salonWide && !salonWide.is_closed
-          ? (Number(salonWide.end_time.slice(0, 2)) * 60 + Number(salonWide.end_time.slice(3, 5))) -
-            (Number(salonWide.start_time.slice(0, 2)) * 60 + Number(salonWide.start_time.slice(3, 5)))
-          : 0)
-      ) + replacementMinutes
-    ) / 60);
+    const originalStaffSchedule = staffOriginal
+      ? { startTime: staffOriginal.startTime, endTime: staffOriginal.endTime, isClosed: staffOriginal.isClosed }
+      : salonWide
+        ? { startTime: salonWide.start_time, endTime: salonWide.end_time, isClosed: salonWide.is_closed }
+        : null;
+    const originalStaffSlots = !originalStaffSchedule || originalStaffSchedule.isClosed
+      ? 0
+      : Math.floor((
+          Number(originalStaffSchedule.endTime.slice(0, 2)) * 60 +
+          Number(originalStaffSchedule.endTime.slice(3, 5)) -
+          Number(originalStaffSchedule.startTime.slice(0, 2)) * 60 -
+          Number(originalStaffSchedule.startTime.slice(3, 5))
+        ) / 60);
+    const expectedSlots = originalSlots - originalStaffSlots + 4;
 
     try {
       await salonRepository.setStaffWorkingHours('sal-101', 'stf-101', [{
