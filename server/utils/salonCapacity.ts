@@ -18,6 +18,7 @@ export function calculateStaffCapacity(
   dayOfWeek: number
 ): StaffCapacity {
   let totalOperatingMinutes = 0;
+  let maxCapacitySlots = 0;
 
   for (const staffId of staffIds) {
     const specific = workingHours.find(
@@ -37,13 +38,13 @@ export function calculateStaffCapacity(
 
     if (Number.isFinite(duration) && duration > 0) {
       totalOperatingMinutes += duration;
+      maxCapacitySlots += Math.floor(duration / 60);
     }
   }
 
-  const maxCapacitySlots = Math.floor(totalOperatingMinutes / 60);
   return {
     totalOperatingMinutes,
     maxCapacitySlots,
-    isClosedToday: maxCapacitySlots === 0,
+    isClosedToday: totalOperatingMinutes === 0,
   };
 }

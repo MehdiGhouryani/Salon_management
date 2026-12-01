@@ -67,6 +67,20 @@ describe('Staff-based daily capacity', () => {
       maxCapacitySlots: 0,
       isClosedToday: true,
     });
+    const shortSchedules = calculateStaffCapacity(
+      ['staff-a', 'staff-b'],
+      [
+        { ...salonHours[0], id: 'wh-a', staff_id: 'staff-a', start_time: '09:00', end_time: '09:30' },
+        { ...salonHours[0], id: 'wh-b', staff_id: 'staff-b', start_time: '09:00', end_time: '09:30' },
+      ],
+      2
+    );
+    expect(shortSchedules).toEqual({
+      totalOperatingMinutes: 60,
+      maxCapacitySlots: 0,
+      isClosedToday: false,
+    });
+
   });
 });
 
