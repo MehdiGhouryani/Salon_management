@@ -23,6 +23,7 @@ function handleError(res: Response, err: unknown, fallbackCode: string): void {
 adminSmsRouter.get('/sms/overview', async (_req: Request, res: Response): Promise<void> => {
   if (!requireQueueDatabase(res)) return;
   try {
+    await smsBroadcastRepository.markStaleSendingAsUnknown();
     const [audience, campaigns] = await Promise.all([smsBroadcastRepository.getAudiencePreview(), smsBroadcastRepository.listCampaigns(20)]);
     res.setHeader('Cache-Control', 'no-store');
     res.status(200).json({ success: true, audience, campaigns });

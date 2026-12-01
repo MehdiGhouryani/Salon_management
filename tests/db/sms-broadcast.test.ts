@@ -20,7 +20,7 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL SMS broadcast queue', () => {
     const preview = await repository.getAudiencePreview();
     expect(preview.activeSalons).toBeGreaterThan(0);
     expect(preview.eligibleRecipients).toBeGreaterThan(0);
-    const created = await db.withTransaction((client: any) => repository.createCampaign('اطلاع‌رسانی آزمایشی (بدون ارسال واقعی)', '00000000-0000-4000-8000-000000000001', client));
+    const created = await db.withTransaction((client: any) => repository.createCampaign('اطلاع‌رسانی آزمایشی (بدون ارسال واقعی)', null, client));
     campaignId = created.id;
     expect(created.totalRecipients).toBe(preview.eligibleRecipients);
     expect(created.queuedCount).toBe(created.totalRecipients);

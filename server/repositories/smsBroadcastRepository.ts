@@ -54,7 +54,7 @@ export const smsBroadcastRepository = {
     return (await calculateAudience(client)).audience;
   },
 
-  async createCampaign(messageText: string, createdByUserId: string, client: PoolClient): Promise<SmsBroadcastCampaign> {
+  async createCampaign(messageText: string, createdByUserId: string | null, client: PoolClient): Promise<SmsBroadcastCampaign> {
     requireDatabase();
     const cleanMessage = String(messageText || '').trim();
     const messageLength = [...cleanMessage].length;
@@ -101,8 +101,23 @@ export const smsBroadcastRepository = {
   },
 
   async getCampaign(id: string, client?: PoolClient): Promise<SmsBroadcastCampaign | null> {
-    const campaigns = await this.listCampaigns(50, client);
-    return campaigns.find((campaign) => campaign.id === id) || null;
+    requireDatabase();
+    const result = await query<SmsBroadcastCampaign>(
+      `SELECT c.id, c.message_text AS "messageText", c.status, c.total_recipients AS "totalRecipients",
+              COUNT(*) FILTER (WHERE r.status = 'queued')::int AS "queuedCount",
+              COUNT(*) FILTER (WHERE r.status = 'sending')::int AS "sendingCount",
+              COUNT(*) FILTER (WHERE r.status = 'accepted')::int AS "acceptedCount",
+              COUNT(*) FILTER (WHERE r.status = 'failed')::int AS "failedCount",
+              COUNT(*) FILTER (WHERE r.status = 'unknown')::int AS "unknownCount",
+              COUNT(*) FILTER (WHERE r.status = 'cancelled')::int AS "cancelledCount",
+              c.created_at AS "createdAt", c.updated_at AS "updatedAt", c.completed_at AS "completedAt"
+       FROM sms_broadcast_campaigns c
+       LEFT JOIN sms_broadcast_recipients r ON r.campaign_id = c.id
+       WHERE c.id = $1
+       GROUP BY c.id`,
+      [id], client
+    );
+    return result.rows[0] || null;
   },
 
   async getRecipients(campaignId: string, limit = 100, offset = 0, client?: PoolClient) {
@@ -146,6 +161,17 @@ export const smsBroadcastRepository = {
        WHERE id = $1 AND status = 'sending' RETURNING id`, [id, status, messageId, errorCode]
     );
     if (updated.rowCount !== 1) throw new Error('SMS recipient was missing or no longer in sending state.');
+  },
+
+  async markStaleSendingAsUnknown(): Promise<number> {
+    requireDatabase();
+    const result = await query(
+      `UPDATE sms_broadcast_recipients
+       SET status = 'unknown', error_code = 'SMS_DISPATCH_INTERRUPTED', updated_at = NOW()
+       WHERE status = 'sending' AND updated_at < NOW() - INTERVAL '5 minutes'
+       RETURNING id`
+    );
+    return result.rowCount || 0;
   },
 
   async retryFailed(campaignId: string): Promise<number> {
