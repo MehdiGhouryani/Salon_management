@@ -224,6 +224,17 @@ export const bookingService = {
       date: canonicalDate,
     });
     const activeAppointments = existingAppointments.filter((a) => a.status !== 'cancelled');
+    // Index once by specialist instead of rescanning the full day roster for
+    // every candidate slot. This keeps the same appointment order and rules.
+    const appointmentsByStaff = new Map<string, DbAppointment[]>();
+    for (const appointment of activeAppointments) {
+      const staffAppointments = appointmentsByStaff.get(appointment.staff_id);
+      if (staffAppointments) {
+        staffAppointments.push(appointment);
+      } else {
+        appointmentsByStaff.set(appointment.staff_id, [appointment]);
+      }
+    }
 
     const resultSlots: Array<{
       time: string;
@@ -264,7 +275,7 @@ export const bookingService = {
         if (current + duration > timeToMinutes(staffHours.end)) continue;
         if (findBlockingException(ctx, staff.id, slotStart, slotEnd)) continue;
 
-        const staffAppts = activeAppointments.filter((a) => a.staff_id === staff.id);
+        const staffAppts = appointmentsByStaff.get(staff.id) || [];
         let hasConflict = false;
 
         for (const appt of staffAppts) {

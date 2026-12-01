@@ -26,6 +26,28 @@ describe('Availability & working hours (unit, in-memory)', () => {
     expect(firstSlot.endTime).toBe('10:30');
   });
 
+  it('marks a just-booked specialist interval unavailable in the availability grid', async () => {
+    await bookingService.createBooking({
+      salonId: 'sal-101',
+      serviceId: 'srv-104',
+      staffId: 'stf-102',
+      bookingDate: BOOKING_DATE,
+      bookingTime: '16:00',
+      clientName: 'تست ظرفیت متخصص',
+      clientPhone: '09370000406',
+      ipAddress: '127.0.0.1',
+      userAgent: 'availability-index-test',
+    });
+
+    const avail = await bookingService.calculateAvailability('sal-101', 'srv-104', BOOKING_DATE, 'stf-102');
+    const bookedSlot = avail.slots.find((slot) => slot.time === '16:00');
+
+    expect(bookedSlot).toMatchObject({
+      available: false,
+      conflictReason: 'ظرفیت تکمیل است',
+    });
+  });
+
   it('Detects closed day (Friday) and returns empty slots with reason', async () => {
     // The previous day is Friday in the Tehran calendar.
     const avail = await bookingService.calculateAvailability('sal-101', 'srv-101', FRIDAY_DATE);
