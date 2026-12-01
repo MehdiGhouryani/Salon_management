@@ -95,36 +95,23 @@ adminRouter.get('/dashboard', async (req: Request, res: Response): Promise<void>
  */
 adminRouter.get('/stats', async (_req: Request, res: Response) => {
   try {
-    const [
-      salonsCount,
-      activeSalonsCount,
-      pendingSalonsCount,
-      suspendedSalonsCount,
-      totalUsersCount,
-      totalAppointmentsCount,
-      monthlyRevenue,
-      activeStaffCount,
-    ] = await Promise.all([
-      salonRepository.count(),
-      salonRepository.count({ status: 'active' }),
-      salonRepository.count({ status: 'pending' }),
-      salonRepository.count({ status: 'suspended' }),
+    const [salons, totalUsers, appointments, activeStaffCount] = await Promise.all([
+      salonRepository.getPlatformStatusCounts(),
       userRepository.count(),
-      appointmentRepository.countAll(),
-      appointmentRepository.getPlatformMonthlyRevenue(),
+      appointmentRepository.getPlatformDashboardMetrics('30d'),
       staffRepository.countActiveAll(),
     ]);
 
     res.status(200).json({
       success: true,
       platform: {
-        totalSalons: salonsCount,
-        activeSalons: activeSalonsCount,
-        pendingSalons: pendingSalonsCount,
-        suspendedSalons: suspendedSalonsCount,
-        totalUsers: totalUsersCount,
-        totalAppointments: totalAppointmentsCount,
-        monthlyRevenue,
+        totalSalons: salons.total,
+        activeSalons: salons.active,
+        pendingSalons: salons.pending,
+        suspendedSalons: salons.suspended,
+        totalUsers,
+        totalAppointments: appointments.summary.totalAppointments,
+        monthlyRevenue: appointments.summary.collectedRevenueThisMonth,
         activeStaffCount,
       },
     });

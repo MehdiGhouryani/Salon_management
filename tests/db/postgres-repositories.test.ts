@@ -109,6 +109,9 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL repositories — migrations & per
       [db.fixtures.serviceId, 't3-srv-foreign']
     );
     expect(scopedServices.map((service: any) => service.id)).toEqual([db.fixtures.serviceId]);
+
+    const activeSalonCount = await db.salonRepository.count({ status: 'active' });
+    expect(activeSalonCount).toBeGreaterThan(0);
   });
 
   it('aggregates live dashboard amounts separately from cancellations and demo rows', async () => {
