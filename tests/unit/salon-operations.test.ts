@@ -85,6 +85,27 @@ describe('Staff-based daily capacity', () => {
 });
 
 describe('Tenant isolation (unit, in-memory)', () => {
+describe('Appointment settlement and platform dashboard metrics (unit, in-memory)', () => {
+  it('marks completed appointments as paid and aggregates non-demo activity', async () => {
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran' }).format(new Date());
+    const before = await appointmentRepository.getPlatformDashboardMetrics('7d');
+    const id = 'unit-dashboard-settlement';
+    await appointmentRepository.create({
+      id, trackingCode: 'UNIT-DASH-SET', salonId: 'sal-101', serviceId: 'srv-101',
+      staffId: 'stf-101', clientName: 'مشتری تست داشبورد', clientPhone: '09370000991',
+      bookingDate: today, bookingTime: '18:00', endTime: '19:00', price: 175000,
+      paymentStatus: 'pending', status: 'confirmed', isDemo: false,
+    });
+    const completed = await appointmentRepository.updateStatus(id, 'completed', 'پرسنل تست');
+    expect(completed?.payment_status).toBe('paid_in_person');
+    const after = await appointmentRepository.getPlatformDashboardMetrics('7d');
+    expect(after.summary.totalAppointments - before.summary.totalAppointments).toBe(1);
+    expect(after.summary.collectedRevenueThisMonth - before.summary.collectedRevenueThisMonth).toBe(175000);
+    expect(after.series.find((point) => point.date === today)?.collectedRevenue).toBeGreaterThanOrEqual(175000);
+  });
+});
+
+
   it('Salon manager can access profile and dashboard of their own salon', async () => {
     const salon = await salonRepository.findById('sal-101');
     expect(salon !== null).toBe(true);

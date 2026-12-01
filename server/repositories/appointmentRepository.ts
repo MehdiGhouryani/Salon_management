@@ -77,6 +77,22 @@ export interface FindAppointmentsFilter {
   offset?: number;
 }
 
+export type PlatformDashboardRange = '7d' | '30d' | '12m';
+
+export interface PlatformDashboardMetrics {
+  range: PlatformDashboardRange;
+  startDate: string;
+  endDate: string;
+  granularity: 'day' | 'month';
+  summary: {
+    totalAppointments: number;
+    byStatus: { pending: number; confirmed: number; completed: number; cancelled: number; noShow: number };
+    bookingValueThisMonth: number;
+    collectedRevenueThisMonth: number;
+  };
+  series: Array<{ date: string; appointments: number; cancelled: number; bookingValue: number; collectedRevenue: number }>;
+}
+
 // In-memory fallback map exclusively for development/test when database is not configured
 
 /** Escape LIKE metacharacters so appointment search treats user input literally. */
@@ -627,6 +643,7 @@ export const appointmentRepository = {
         throw err;
       }
       existing.status = newStatus;
+      if (newStatus === 'completed' && existing.payment_status === 'pending') existing.payment_status = 'paid_in_person';
       if (newStatus === 'cancelled') {
         existing.cancellation_reason = reason || null;
       }
@@ -658,6 +675,10 @@ export const appointmentRepository = {
       const res = await query<DbAppointment>(
         `UPDATE appointments
          SET status = $1,
+             payment_status = CASE
+               WHEN $4 = 'completed' AND payment_status = 'pending' THEN 'paid_in_person'
+               ELSE payment_status
+             END,
              cancellation_reason = CASE WHEN $4 = 'cancelled' THEN $2 ELSE cancellation_reason END,
              updated_at = NOW()
          WHERE id = $3
@@ -841,13 +862,9 @@ export const appointmentRepository = {
    * Per-salon booking aggregates for the Super Admin console (Phase 18).
    *
    * All numbers are computed from real appointment rows — never fabricated:
-   *  - monthlyRevenue: SUM(price) of confirmed/completed appointments whose
-   *    canonical booking_date_greg falls inside the CURRENT calendar month in
-   *    Asia/Tehran (the platform's business timezone). Legacy rows whose date
-   *    could not be canonicalized (booking_date_greg IS NULL) are excluded
-   *    from the monthly window — the same rule availability queries follow.
-   *  - totalAppointments: COUNT(*) of every appointment row for the salon
-   *    (same semantics as the platform-wide totalAppointments KPI).
+   *  - monthlyRevenue: collected in-person service revenue (completed rows
+   *    with payment_status = paid_in_person) in the CURRENT Asia/Tehran month.
+   *  - totalAppointments: all non-demo appointment rows for the salon.
    *
    * Salons with no rows are simply absent from the returned map; callers
    * must treat a missing entry as all-zero.
@@ -863,16 +880,12 @@ export const appointmentRepository = {
       const monthStart = tehranMonthStart();
       const monthEnd = tehranMonthEnd(monthStart);
       for (const appt of inMemoryAppointments.values()) {
-        if (!salonIds.includes(appt.salon_id)) continue;
+        if (appt.is_demo || !salonIds.includes(appt.salon_id)) continue;
         const entry = aggregates.get(appt.salon_id) || { monthlyRevenue: 0, totalAppointments: 0 };
         entry.totalAppointments += 1;
-        // Canonicalize the same way the domain layer does: only unambiguous
-        // ISO/Jalali dates count toward the monthly revenue window.
-        if (appt.status === 'confirmed' || appt.status === 'completed') {
-          const greg = appt.booking_date_greg || parseBookingDateInput(appt.booking_date)?.canonical;
-          if (greg && greg >= monthStart && greg <= monthEnd) {
-            entry.monthlyRevenue += Number(appt.price) || 0;
-          }
+        const greg = appt.booking_date_greg || parseBookingDateInput(appt.booking_date)?.canonical;
+        if (appt.status === 'completed' && appt.payment_status === 'paid_in_person' && greg && greg >= monthStart && greg <= monthEnd) {
+          entry.monthlyRevenue += Number(appt.price) || 0;
         }
         aggregates.set(appt.salon_id, entry);
       }
@@ -886,13 +899,15 @@ export const appointmentRepository = {
        )
        SELECT a.salon_id,
               COALESCE(SUM(a.price) FILTER (
-                WHERE a.status IN ('confirmed', 'completed')
+                WHERE a.status = 'completed'
+                  AND a.payment_status = 'paid_in_person'
                   AND a.booking_date_greg IS NOT NULL
                   AND a.booking_date_greg BETWEEN b.month_start AND b.month_end
               ), 0)::text AS monthly_revenue,
               COUNT(*)::text AS total_appointments
        FROM appointments a CROSS JOIN bounds b
-       WHERE a.salon_id = ANY($1::text[])
+       WHERE a.is_demo = FALSE
+         AND a.salon_id = ANY($1::text[])
        GROUP BY a.salon_id`,
       [salonIds],
       client
@@ -914,11 +929,9 @@ export const appointmentRepository = {
     if (!isDatabaseConfigured()) {
       let total = 0;
       for (const appt of inMemoryAppointments.values()) {
-        if (appt.status !== 'confirmed' && appt.status !== 'completed') continue;
+        if (appt.is_demo || appt.status !== 'completed' || appt.payment_status !== 'paid_in_person') continue;
         const canonicalDate = appt.booking_date_greg || parseBookingDateInput(appt.booking_date)?.canonical;
-        if (canonicalDate && canonicalDate >= monthStart && canonicalDate <= monthEnd) {
-          total += Number(appt.price) || 0;
-        }
+        if (canonicalDate && canonicalDate >= monthStart && canonicalDate <= monthEnd) total += Number(appt.price) || 0;
       }
       return total;
     }
@@ -929,15 +942,153 @@ export const appointmentRepository = {
                 (date_trunc('month', now() AT TIME ZONE 'Asia/Tehran') + interval '1 month - 1 day')::date AS month_end
        )
        SELECT COALESCE(SUM(a.price) FILTER (
-         WHERE a.status IN ('confirmed', 'completed')
+         WHERE a.status = 'completed'
+           AND a.payment_status = 'paid_in_person'
            AND a.booking_date_greg IS NOT NULL
            AND a.booking_date_greg BETWEEN bounds.month_start AND bounds.month_end
        ), 0)::text AS monthly_revenue
-       FROM appointments a CROSS JOIN bounds`,
+       FROM appointments a CROSS JOIN bounds
+       WHERE a.is_demo = FALSE`,
       [],
       client
     );
     return Number(result.rows[0]?.monthly_revenue || 0) || 0;
+  },
+
+  /**
+   * Testing helper: clears in-memory appointments
+   */
+  /**
+   * Authoritative Super Admin dashboard metrics.
+   * Demo appointments are excluded. Booking value excludes cancelled/no-show
+   * rows; collected revenue requires completed + paid_in_person settlement.
+   */
+  async getPlatformDashboardMetrics(range: PlatformDashboardRange): Promise<PlatformDashboardMetrics> {
+    const endDate = tehranToday();
+    const todayParts = endDate.split('-').map(Number);
+    const startDate = range === '7d'
+      ? shiftIsoDate(endDate, -6)
+      : range === '30d'
+        ? shiftIsoDate(endDate, -29)
+        : new Date(Date.UTC(todayParts[0], todayParts[1] - 12, 1, 12)).toISOString().slice(0, 10);
+    const monthStart = tehranMonthStart();
+    const monthEnd = tehranMonthEnd(monthStart);
+    const granularity = range === '12m' ? 'month' : 'day';
+    const bucketDates: string[] = [];
+    if (granularity === 'month') {
+      let cursor = startDate;
+      while (cursor <= endDate) {
+        bucketDates.push(cursor);
+        cursor = shiftIsoMonth(cursor, 1);
+      }
+    } else {
+      for (let offset = 0; offset < (range === '7d' ? 7 : 30); offset += 1) bucketDates.push(shiftIsoDate(startDate, offset));
+    }
+    const summary = {
+      totalAppointments: 0,
+      byStatus: { pending: 0, confirmed: 0, completed: 0, cancelled: 0, noShow: 0 },
+      bookingValueThisMonth: 0,
+      collectedRevenueThisMonth: 0,
+    };
+    const seriesMap = new Map<string, PlatformDashboardMetrics['series'][number]>(
+      bucketDates.map((date) => [date, { date, appointments: 0, cancelled: 0, bookingValue: 0, collectedRevenue: 0 }] as const)
+    );
+
+    if (!isDatabaseConfigured()) {
+      for (const appointment of inMemoryAppointments.values()) {
+        if (appointment.is_demo) continue;
+        summary.totalAppointments += 1;
+        if (appointment.status === 'pending') summary.byStatus.pending += 1;
+        else if (appointment.status === 'confirmed') summary.byStatus.confirmed += 1;
+        else if (appointment.status === 'completed') summary.byStatus.completed += 1;
+        else if (appointment.status === 'cancelled') summary.byStatus.cancelled += 1;
+        else if (appointment.status === 'no_show') summary.byStatus.noShow += 1;
+        const bookingDate = appointment.booking_date_greg || parseBookingDateInput(appointment.booking_date)?.canonical;
+        if (!bookingDate) continue;
+        const isBookable = ['pending', 'confirmed', 'completed'].includes(appointment.status);
+        const isCollected = appointment.status === 'completed' && appointment.payment_status === 'paid_in_person';
+        if (bookingDate >= monthStart && bookingDate <= monthEnd) {
+          if (isBookable) summary.bookingValueThisMonth += Number(appointment.price) || 0;
+          if (isCollected) summary.collectedRevenueThisMonth += Number(appointment.price) || 0;
+        }
+        if (bookingDate < startDate || bookingDate > endDate) continue;
+        const bucket = granularity === 'month' ? bookingDate.slice(0, 7) + '-01' : bookingDate;
+        const point = seriesMap.get(bucket);
+        if (!point) continue;
+        if (isBookable) {
+          point.appointments += 1;
+          point.bookingValue += Number(appointment.price) || 0;
+        }
+        if (appointment.status === 'cancelled') point.cancelled += 1;
+        if (isCollected) point.collectedRevenue += Number(appointment.price) || 0;
+      }
+      return { range, startDate, endDate, granularity, summary, series: bucketDates.map((date) => seriesMap.get(date)!) };
+    }
+
+    const [summaryResult, trendResult] = await Promise.all([
+      query<{
+        total_appointments: string; pending_count: string; confirmed_count: string;
+        completed_count: string; cancelled_count: string; no_show_count: string;
+        booking_value: string; collected_revenue: string;
+      }>(
+        `SELECT
+           COUNT(*)::text AS total_appointments,
+           COUNT(*) FILTER (WHERE status = 'pending')::text AS pending_count,
+           COUNT(*) FILTER (WHERE status = 'confirmed')::text AS confirmed_count,
+           COUNT(*) FILTER (WHERE status = 'completed')::text AS completed_count,
+           COUNT(*) FILTER (WHERE status = 'cancelled')::text AS cancelled_count,
+           COUNT(*) FILTER (WHERE status = 'no_show')::text AS no_show_count,
+           COALESCE(SUM(price) FILTER (
+             WHERE status IN ('pending', 'confirmed', 'completed')
+               AND booking_date_greg BETWEEN $1::date AND $2::date
+           ), 0)::text AS booking_value,
+           COALESCE(SUM(price) FILTER (
+             WHERE status = 'completed' AND payment_status = 'paid_in_person'
+               AND booking_date_greg BETWEEN $1::date AND $2::date
+           ), 0)::text AS collected_revenue
+         FROM appointments WHERE is_demo = FALSE`,
+        [monthStart, monthEnd]
+      ),
+      query<{
+        bucket: string; appointments: string; cancelled: string;
+        booking_value: string; collected_revenue: string;
+      }>(
+        `SELECT
+           CASE WHEN $1::text = '12m'
+             THEN to_char(date_trunc('month', booking_date_greg)::date, 'YYYY-MM-DD')
+             ELSE to_char(booking_date_greg, 'YYYY-MM-DD') END AS bucket,
+           COUNT(*) FILTER (WHERE status IN ('pending', 'confirmed', 'completed'))::text AS appointments,
+           COUNT(*) FILTER (WHERE status = 'cancelled')::text AS cancelled,
+           COALESCE(SUM(price) FILTER (WHERE status IN ('pending', 'confirmed', 'completed')), 0)::text AS booking_value,
+           COALESCE(SUM(price) FILTER (
+             WHERE status = 'completed' AND payment_status = 'paid_in_person'
+           ), 0)::text AS collected_revenue
+         FROM appointments
+         WHERE is_demo = FALSE AND booking_date_greg BETWEEN $2::date AND $3::date
+         GROUP BY 1 ORDER BY 1`,
+        [range, startDate, endDate]
+      ),
+    ]);
+    const row = summaryResult.rows[0];
+    if (row) {
+      summary.totalAppointments = Number(row.total_appointments) || 0;
+      summary.byStatus = {
+        pending: Number(row.pending_count) || 0, confirmed: Number(row.confirmed_count) || 0,
+        completed: Number(row.completed_count) || 0, cancelled: Number(row.cancelled_count) || 0,
+        noShow: Number(row.no_show_count) || 0,
+      };
+      summary.bookingValueThisMonth = Number(row.booking_value) || 0;
+      summary.collectedRevenueThisMonth = Number(row.collected_revenue) || 0;
+    }
+    for (const row of trendResult.rows) {
+      const point = seriesMap.get(row.bucket);
+      if (!point) continue;
+      point.appointments = Number(row.appointments) || 0;
+      point.cancelled = Number(row.cancelled) || 0;
+      point.bookingValue = Number(row.booking_value) || 0;
+      point.collectedRevenue = Number(row.collected_revenue) || 0;
+    }
+    return { range, startDate, endDate, granularity, summary, series: bucketDates.map((date) => seriesMap.get(date)!) };
   },
 
   /**
@@ -992,7 +1143,16 @@ export const appointmentRepository = {
 };
 
 /** Today's date in Asia/Tehran as YYYY-MM-DD (the platform business timezone). */
-function tehranToday(): string {
+function tehranToday(): string {function shiftIsoDate(date: string, days: number): string {
+  const [year, month, day] = date.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, day + days, 12)).toISOString().slice(0, 10);
+}
+function shiftIsoMonth(date: string, months: number): string {
+  const [year, month] = date.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1 + months, 1, 12)).toISOString().slice(0, 10);
+}
+
+
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran' }).format(new Date());
 }
 

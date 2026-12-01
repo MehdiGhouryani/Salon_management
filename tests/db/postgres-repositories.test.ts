@@ -112,6 +112,40 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL repositories — migrations & per
   });
 
   it('reads rows created outside the repository layer (memory-fallback tripwire)', async () => {
+  it('aggregates live dashboard amounts separately from cancellations and demo rows', async () => {
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran' }).format(new Date());
+    const before = await db.appointmentRepository.getPlatformDashboardMetrics('7d');
+    const fixtures = [
+      { id: 't3-dashboard-a', code: 'T3-DASH-A', phone: '09370000201', time: '09:00', price: 110000 },
+      { id: 't3-dashboard-b', code: 'T3-DASH-B', phone: '09370000202', time: '11:00', price: 220000 },
+      { id: 't3-dashboard-c', code: 'T3-DASH-C', phone: '09370000203', time: '13:00', price: 330000 },
+    ];
+    for (const row of fixtures) {
+      await db.appointmentRepository.create({
+        id: row.id, trackingCode: row.code, salonId: db.fixtures.salonId,
+        serviceId: db.fixtures.serviceId, staffId: db.fixtures.staffId,
+        clientName: 'رزرو داشبورد', clientPhone: row.phone, bookingDate: today,
+        bookingTime: row.time, endTime: row.time === '13:00' ? '14:00' : row.time === '11:00' ? '12:00' : '10:00',
+        price: row.price, paymentStatus: 'pending', status: 'confirmed', isDemo: false,
+      });
+    }
+    await db.appointmentRepository.updateStatus('t3-dashboard-b', 'completed', 'پرسنل تست');
+    await db.appointmentRepository.updateStatus('t3-dashboard-c', 'cancelled', 'پرسنل تست', 'لغو آزمایشی');
+    const after = await db.appointmentRepository.getPlatformDashboardMetrics('7d');
+    expect(after.summary.totalAppointments - before.summary.totalAppointments).toBe(3);
+    expect(after.summary.byStatus.confirmed - before.summary.byStatus.confirmed).toBe(1);
+    expect(after.summary.byStatus.completed - before.summary.byStatus.completed).toBe(1);
+    expect(after.summary.byStatus.cancelled - before.summary.byStatus.cancelled).toBe(1);
+    expect(after.summary.bookingValueThisMonth - before.summary.bookingValueThisMonth).toBe(330000);
+    expect(after.summary.collectedRevenueThisMonth - before.summary.collectedRevenueThisMonth).toBe(220000);
+    const point = after.series.find((item) => item.date === today);
+    expect(point?.appointments).toBe(2);
+    expect(point?.cancelled).toBe(1);
+    expect(point?.bookingValue).toBe(330000);
+    expect(point?.collectedRevenue).toBe(220000);
+  });
+
+
     // Row inserted ONLY via raw SQL — the in-memory adapter could never see it.
     await db.raw.query(
       `INSERT INTO appointments (id, tracking_code, salon_id, service_id, staff_id, client_name, client_phone, booking_date, booking_time, end_time, price, payment_method, payment_status, status, is_demo)
@@ -184,6 +218,10 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL repositories — migrations & per
     );
     expect(cancelled?.status).toBe('cancelled');
     expect(cancelled?.cancellation_reason).toBe('لغو آزمایشی فاز ۱۸');
+
+    const completed = await db.appointmentRepository.create({ id: 't3-appt-settlement', trackingCode: 'T3-SETTLE', salonId: db.fixtures.salonId, serviceId: db.fixtures.serviceId, staffId: db.fixtures.staffId, clientName: 'مشتری تسویه', clientPhone: '09370000116', bookingDate: '2026-11-23', bookingTime: '12:00', endTime: '13:00', price: 320000, paymentStatus: 'pending', status: 'confirmed', isDemo: false });
+    const settled = await db.appointmentRepository.updateStatus(completed.id, 'completed', 'پرسنل تست', 'تسویه حضوری انجام شد');
+    expect(settled?.payment_status).toBe('paid_in_person');
 
     const hist = await db.raw.query(
       `SELECT new_status FROM appointment_status_history WHERE appointment_id = 't3-appt-status' ORDER BY created_at DESC LIMIT 1`

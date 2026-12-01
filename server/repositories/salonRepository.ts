@@ -228,12 +228,18 @@ export const salonRepository = {
     if (!isDatabaseConfigured()) {
       let list = Array.from(inMemorySalons.values());
       if (filter.status) list = list.filter((s) => s.status === filter.status);
+      if (filter.plan) list = list.filter((s) => s.plan === filter.plan);
       if (filter.city && filter.city !== 'همه شهرها') list = list.filter((s) => s.city.includes(filter.city!));
+      if (filter.province) list = list.filter((s) => s.province === filter.province);
+      if (filter.category && filter.category !== 'all') list = list.filter((s) => s.category.includes(filter.category!));
       if (filter.search) {
-        const q = filter.search.toLowerCase();
-        list = list.filter((s) => s.name.toLowerCase().includes(q) || s.city.toLowerCase().includes(q));
+        const q = filter.search.toLocaleLowerCase();
+        list = list.filter((s) => [s.name, s.city, s.address, s.owner_name].some((value) => value.toLocaleLowerCase().includes(q)));
       }
-      return list;
+      list.sort((a, b) => b.rating - a.rating || b.created_at.getTime() - a.created_at.getTime());
+      const offset = filter.offset && filter.offset > 0 ? filter.offset : 0;
+      const limit = filter.limit && filter.limit > 0 ? filter.limit : 50;
+      return list.slice(offset, offset + limit);
     }
 
     const conditions: string[] = [];
@@ -285,34 +291,60 @@ export const salonRepository = {
 
   async count(filter: FindSalonsFilter = {}, client?: PoolClient): Promise<number> {
     if (!isDatabaseConfigured()) {
-      return inMemorySalons.size;
+      let list = Array.from(inMemorySalons.values());
+      if (filter.status) list = list.filter((s) => s.status === filter.status);
+      if (filter.plan) list = list.filter((s) => s.plan === filter.plan);
+      if (filter.city && filter.city !== 'همه شهرها') list = list.filter((s) => s.city.includes(filter.city!));
+      if (filter.province) list = list.filter((s) => s.province === filter.province);
+      if (filter.category && filter.category !== 'all') list = list.filter((s) => s.category.includes(filter.category!));
+      if (filter.search) {
+        const q = filter.search.toLocaleLowerCase();
+        list = list.filter((s) => [s.name, s.city, s.address, s.owner_name].some((value) => value.toLocaleLowerCase().includes(q)));
+      }
+      return list.length;
     }
 
     const conditions: string[] = [];
     const values: any[] = [];
     let idx = 1;
 
-    if (filter.status) {
-      conditions.push(`status = $${idx++}`);
-      values.push(filter.status);
-    }
-    if (filter.city && filter.city !== 'همه شهرها') {
-      conditions.push(`city LIKE $${idx++}`);
-      values.push(`%${filter.city}%`);
-    }
+    if (filter.status) { conditions.push(`status = ${idx++}`); values.push(filter.status); }
+    if (filter.plan) { conditions.push(`plan = ${idx++}`); values.push(filter.plan); }
+    if (filter.city && filter.city !== 'همه شهرها') { conditions.push(`city LIKE ${idx++}`); values.push(`%${filter.city}%`); }
+    if (filter.province) { conditions.push(`province = ${idx++}`); values.push(filter.province); }
+    if (filter.category && filter.category !== 'all') { conditions.push(`category LIKE ${idx++}`); values.push(`%${filter.category}%`); }
     if (filter.search) {
-      conditions.push(`(name ILIKE $${idx} OR city ILIKE $${idx})`);
-      values.push(`%${filter.search}%`);
-      idx++;
+      conditions.push(`(name ILIKE ${idx} OR city ILIKE ${idx} OR address ILIKE ${idx} OR owner_name ILIKE ${idx})`);
+      values.push(`%${filter.search}%`); idx++;
     }
 
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
-    const res = await query<{ count: string }>(
-      `SELECT COUNT(*) as count FROM salons ${whereClause}`,
-      values,
-      client
-    );
+    const res = await query<{ count: string }>(`SELECT COUNT(*) as count FROM salons ${whereClause}`, values, client);
     return parseInt(res.rows[0]?.count || '0', 10);
+  },
+
+  /** One-query platform salon state counts for the overview. */
+  async getPlatformStatusCounts(client?: PoolClient): Promise<{ total: number; active: number; pending: number; suspended: number; trial: number }> {
+    if (!isDatabaseConfigured()) {
+      const rows = Array.from(inMemorySalons.values());
+      return {
+        total: rows.length, active: rows.filter((s) => s.status === 'active').length,
+        pending: rows.filter((s) => s.status === 'pending').length,
+        suspended: rows.filter((s) => s.status === 'suspended').length,
+        trial: rows.filter((s) => s.status === 'trial').length,
+      };
+    }
+    const result = await query<{ total: string; active: string; pending: string; suspended: string; trial: string }>(
+      `SELECT COUNT(*)::text AS total,
+              COUNT(*) FILTER (WHERE status = 'active')::text AS active,
+              COUNT(*) FILTER (WHERE status = 'pending')::text AS pending,
+              COUNT(*) FILTER (WHERE status = 'suspended')::text AS suspended,
+              COUNT(*) FILTER (WHERE status = 'trial')::text AS trial
+       FROM salons`, [], client
+    );
+    const row = result.rows[0];
+    return { total: Number(row?.total || 0), active: Number(row?.active || 0), pending: Number(row?.pending || 0),
+      suspended: Number(row?.suspended || 0), trial: Number(row?.trial || 0) };
   },
 
   async create(dto: CreateSalonDto, client?: PoolClient): Promise<DbSalon> {

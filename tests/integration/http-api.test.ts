@@ -175,6 +175,36 @@ describe('Admin API security & RBAC over HTTP (integration)', () => {
   });
 
   it('exposes real runtime metrics only to an authenticated super admin', async () => {
+  it('serves the real dashboard contract and validates the selected period', async () => {
+    const anonymous = await fetch(`${baseUrl}/api/admin/dashboard?range=30d`);
+    expect(anonymous.status).toBe(401);
+    const regular = await fetch(`${baseUrl}/api/admin/dashboard?range=30d`, { headers: { Authorization: `Bearer ${regUserToken}` } });
+    expect(regular.status).toBe(403);
+    const invalid = await fetch(`${baseUrl}/api/admin/dashboard?range=90d`, { headers: { Authorization: `Bearer ${adminToken}` } });
+    expect(invalid.status).toBe(400);
+    expect((await invalid.json()).error).toBe('INVALID_DASHBOARD_RANGE');
+
+    const response = await fetch(`${baseUrl}/api/admin/dashboard?range=30d`, { headers: { Authorization: `Bearer ${adminToken}` } });
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toContain('no-store');
+    const data = await response.json();
+    expect(data.success).toBe(true);
+    expect(data.platform).toMatchObject({
+      totalSalons: expect.any(Number), pendingSalons: expect.any(Number),
+      totalUsers: expect.any(Number), activeStaffCount: expect.any(Number),
+    });
+    expect(data.appointments.totalAppointments).toEqual(expect.any(Number));
+    expect(data.appointments.byStatus).toMatchObject({
+      pending: expect.any(Number), confirmed: expect.any(Number), completed: expect.any(Number),
+      cancelled: expect.any(Number), noShow: expect.any(Number),
+    });
+    expect(data.trend.range).toBe('30d');
+    expect(data.trend.items).toHaveLength(30);
+    expect(data.pendingQueue.total).toBe(data.platform.pendingSalons);
+    expect(data.pendingQueue.items.length).toBeLessThanOrEqual(5);
+  });
+
+
     const anonymous = await fetch(`${baseUrl}/api/admin/operations/metrics`);
     expect(anonymous.status).toBe(401);
 

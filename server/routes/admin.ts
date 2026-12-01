@@ -7,7 +7,7 @@ import { checkDbHealth } from '../db/pool.ts';
 import { auditLogRepository } from '../repositories/auditLogRepository.ts';
 import { salonRepository } from '../repositories/salonRepository.ts';
 import { userRepository } from '../repositories/userRepository.ts';
-import { appointmentRepository } from '../repositories/appointmentRepository.ts';
+import { appointmentRepository, type PlatformDashboardRange } from '../repositories/appointmentRepository.ts';
 import { staffRepository } from '../repositories/staffRepository.ts';
 import { subscriptionRepository } from '../repositories/subscriptionRepository.ts';
 import { isDatabaseConfigured } from '../db/pool.ts';
@@ -32,6 +32,62 @@ adminRouter.use(adminSalonsRouter);
 adminRouter.use(adminUsersRouter);
 adminRouter.use(adminSupportRouter);
 adminRouter.use(adminIntegrationsRouter);
+
+/** GET /api/admin/dashboard?range=7d|30d|12m — real, demo-excluded overview data. */
+adminRouter.get('/dashboard', async (req: Request, res: Response): Promise<void> => {
+  const requestedRange = String(req.query.range || '30d');
+  if (!['7d', '30d', '12m'].includes(requestedRange)) {
+    res.status(400).json({ error: 'INVALID_DASHBOARD_RANGE', message: 'بازه زمانی گزارش معتبر نیست.' });
+    return;
+  }
+  try {
+    const range = requestedRange as PlatformDashboardRange;
+    const [salonCounts, totalUsers, activeStaffCount, appointments, pendingSalons] = await Promise.all([
+      salonRepository.getPlatformStatusCounts(),
+      userRepository.count(),
+      staffRepository.countActiveAll(),
+      appointmentRepository.getPlatformDashboardMetrics(range),
+      salonRepository.findAll({ status: 'pending', limit: 5, offset: 0 }),
+    ]);
+    const pendingSalonIds = pendingSalons.map((salon) => salon.id);
+    const [bookingAggregates, staffCounts] = await Promise.all([
+      appointmentRepository.getSalonBookingAggregates(pendingSalonIds),
+      staffRepository.getActiveStaffCounts(pendingSalonIds),
+    ]);
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).json({
+      success: true,
+      platform: {
+        totalSalons: salonCounts.total, activeSalons: salonCounts.active,
+        pendingSalons: salonCounts.pending, suspendedSalons: salonCounts.suspended,
+        trialSalons: salonCounts.trial, totalUsers, activeStaffCount,
+      },
+      appointments: appointments.summary,
+      trend: {
+        range: appointments.range, granularity: appointments.granularity,
+        startDate: appointments.startDate, endDate: appointments.endDate, items: appointments.series,
+      },
+      pendingQueue: {
+        total: salonCounts.pending,
+        items: pendingSalons.map((salon) => ({
+          id: salon.id, name: salon.name, slug: salon.slug, category: salon.category,
+          ownerName: salon.owner_name, phone: salon.phone, email: salon.email || '',
+          province: salon.province, city: salon.city, address: salon.address,
+          status: salon.status, plan: salon.plan,
+          planExpiry: salon.plan_expiry instanceof Date ? salon.plan_expiry.toISOString() : String(salon.plan_expiry),
+          verifiedBadge: salon.verified_badge,
+          registeredAt: salon.created_at instanceof Date ? salon.created_at.toISOString() : String(salon.created_at),
+          monthlyRevenue: bookingAggregates.get(salon.id)?.monthlyRevenue ?? 0,
+          totalAppointments: bookingAggregates.get(salon.id)?.totalAppointments ?? 0,
+          activeStaffCount: staffCounts.get(salon.id) ?? 0, servicesCount: 0,
+        })),
+      },
+    });
+  } catch (err: any) {
+    res.status(500).json({ error: 'ADMIN_DASHBOARD_ERROR', message: safeInternalErrorMessage(err) });
+  }
+});
+
 
 /**
  * GET /api/admin/stats

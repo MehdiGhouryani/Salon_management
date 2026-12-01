@@ -107,7 +107,7 @@ adminSalonsRouter.put('/salons/:id/status',
     // audit log commit or roll back together — an unlogged mutation is never
     // reported as successful.
     const updatedSalon = await withTransaction(async (txClient) => {
-      const updated = await salonRepository.update(id, { status: status as any }, txClient);
+      const updated = await salonRepository.update(id, { status: status as any, ...(status === 'active' ? { verifiedBadge: true } : {}) }, txClient);
 
       await auditLogRepository.create({
         actor: req.user?.phone || 'super_admin',

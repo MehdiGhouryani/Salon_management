@@ -169,8 +169,8 @@ salonRouter.get('/dashboard/overview', async (req: Request, res: Response): Prom
     const cancelledAppts = todayAppointments.filter((a) => a.status === 'cancelled');
     const noShowAppts = todayAppointments.filter((a) => a.status === 'no_show');
 
-    const totalCollectedRevenue = completedAppts.reduce((sum, a) => sum + Number(a.price || 0), 0);
-    const pendingCollectionRevenue = confirmedAppts.reduce((sum, a) => sum + Number(a.price || 0), 0);
+    const totalCollectedRevenue = completedAppts.filter((a) => a.payment_status === 'paid_in_person').reduce((sum, a) => sum + Number(a.price || 0), 0);
+    const pendingCollectionRevenue = confirmedAppts.filter((a) => a.payment_status === 'pending').reduce((sum, a) => sum + Number(a.price || 0), 0);
 
     // Theoretical 60-minute capacity is calculated per active specialist:
     // staff-specific hours override the salon-wide schedule; no staff means 0.
