@@ -109,7 +109,7 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL booking concurrency (real transac
          $1, $2, $3,
          'مشتری داشبورد ' || slot::text,
          '0937000' || LPAD(slot::text, 4, '0'),
-         $4, $4::date,
+         $4::date::text, $4::date,
          TO_CHAR(TIME '00:00' + slot * INTERVAL '1 minute', 'HH24:MI'),
          TO_CHAR(TIME '00:00' + (slot + 30) * INTERVAL '1 minute', 'HH24:MI'),
          10000, 'in_person', 'pending', 'pending', FALSE
