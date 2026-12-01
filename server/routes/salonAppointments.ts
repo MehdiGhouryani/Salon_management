@@ -23,29 +23,21 @@ salonAppointmentsRouter.get('/appointments', async (req: Request, res: Response)
   const offset = Math.max(parseInt(String(req.query.offset || '0'), 10) || 0, 0);
 
   try {
+    const searchTerm = (search || '').trim().slice(0, 128);
     const filter = {
       status: status as any,
       date,
       staffId,
+      search: searchTerm || undefined,
       // Canonical Gregorian range filters (Phase 10)
       startDate: from,
       endDate: to,
     };
-    const [allAppointments, total] = await Promise.all([
+    // Both rows and total use the same server-side filters before pagination.
+    const [appointments, total] = await Promise.all([
       appointmentRepository.findBySalonId(salonId, { ...filter, limit, offset }),
       appointmentRepository.countBySalonId(salonId, filter),
     ]);
-
-    let appointments = allAppointments;
-    const q = (search || '').trim().toLowerCase();
-    if (q) {
-      appointments = appointments.filter(
-        (a) =>
-          a.client_name.toLowerCase().includes(q) ||
-          a.client_phone.includes(q) ||
-          a.tracking_code.toLowerCase().includes(q)
-      );
-    }
 
     // Phase 12: display enrichment — names from the authoritative tables.
     const serviceMap: Record<string, string> = {};

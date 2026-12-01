@@ -131,6 +131,20 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL booking concurrency (real transac
         `00:${String(minute).padStart(2, '0')}`
       )
     );
+    
+    const searchFilter = {
+      startDate: DASHBOARD_BOOKING_DATE,
+      endDate: DASHBOARD_BOOKING_DATE,
+      search: 'مشتری داشبورد 104',
+      limit: 1,
+      offset: 0,
+    };
+    const searched = await db.appointmentRepository.findBySalonId(db.fixtures.salonId, searchFilter);
+    const searchedTotal = await db.appointmentRepository.countBySalonId(db.fixtures.salonId, searchFilter);
+    expect(searched).toHaveLength(1);
+    expect(searched[0].client_name).toBe('مشتری داشبورد 104');
+    expect(searchedTotal).toBe(1);
+
   });
 
   it('exact-slot race: 5 simultaneous createBooking calls for one slot → exactly 1 succeeds', async () => {

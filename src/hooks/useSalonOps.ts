@@ -202,12 +202,13 @@ export function useSalonOps(salonId: string, enabled: boolean) {
 
   /** Appointments list (today + near future by default; range via args). */
   const loadAppointments = useCallback(
-    async (opts: { from?: string; to?: string; status?: string; limit?: number; offset?: number } = {}) => {
+    async (opts: { from?: string; to?: string; status?: string; search?: string; limit?: number; offset?: number } = {}) => {
       if (!salonId || !enabled) return { items: [], total: 0 };
       const qs = new URLSearchParams();
       if (opts.from) qs.set('from', opts.from);
       if (opts.to) qs.set('to', opts.to);
       if (opts.status) qs.set('status', opts.status);
+      if (opts.search?.trim()) qs.set('search', opts.search.trim());
       qs.set('limit', String(opts.limit ?? 100));
       qs.set('offset', String(opts.offset ?? 0));
       try {

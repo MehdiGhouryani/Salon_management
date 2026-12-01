@@ -232,6 +232,21 @@ describe('Appointments pagination & overview (Phase 10, integration)', () => {
     expect(data.limit).toBe(1);
     expect(data.offset).toBe(0);
   });
+  
+  it('applies appointment search before pagination and returns the filtered total', async () => {
+    const res = await fetch(
+      `${baseUrl}/api/salon/sal-101/appointments?limit=1&offset=0&from=${OPS_BOOKING_DATE}&to=${OPS_BOOKING_DATE}&search=09362000002`,
+      { headers: authHeaders(ownerToken) }
+    );
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.appointments).toHaveLength(1);
+    expect(data.appointments[0].client_phone).toBe('09362000002');
+    expect(data.total).toBe(1);
+    expect(data.limit).toBe(1);
+    expect(data.offset).toBe(0);
+  });
+
 
   it('overview includes upcomingAppointments beyond today', async () => {
     const res = await fetch(`${baseUrl}/api/salon/sal-101/dashboard/overview`, {

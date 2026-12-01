@@ -72,11 +72,19 @@ export interface FindAppointmentsFilter {
   endDate?: string;
   status?: AppointmentStatus;
   staffId?: string;
+  search?: string;
   limit?: number;
   offset?: number;
 }
 
 // In-memory fallback map exclusively for development/test when database is not configured
+
+/** Escape LIKE metacharacters so appointment search treats user input literally. */
+function appointmentSearchPattern(search: string): string {
+  const escaped = search.trim().replace(/[!%_]/g, (character) => `!${character}`);
+  return `%${escaped}%`;
+}
+
 const inMemoryAppointments: Map<string, DbAppointment> = new Map([
   [
     'apt-101',
@@ -172,6 +180,14 @@ export const appointmentRepository = {
       if (filter.date) list = list.filter((a) => a.booking_date === filter.date);
       if (filter.startDate) list = list.filter((a) => a.booking_date >= filter.startDate!);
       if (filter.endDate) list = list.filter((a) => a.booking_date <= filter.endDate!);
+      const search = filter.search?.trim().toLocaleLowerCase();
+      if (search) {
+        list = list.filter((appointment) =>
+          appointment.client_name.toLocaleLowerCase().includes(search) ||
+          appointment.client_phone.includes(search) ||
+          appointment.tracking_code.toLocaleLowerCase().includes(search)
+        );
+      }
       const offset = filter.offset && filter.offset > 0 ? filter.offset : 0;
       const limit = filter.limit && filter.limit > 0 ? filter.limit : list.length;
       return list.slice(offset, offset + limit);
@@ -200,8 +216,18 @@ export const appointmentRepository = {
       values.push(filter.startDate);
     }
     if (filter.endDate) {
-      conditions.push(`booking_date_greg <= $${idx++}::date`);
+      conditions.push(`booking_date_greg <= ${idx++}::date`);
       values.push(filter.endDate);
+    }
+    const search = filter.search?.trim();
+    if (search) {
+      conditions.push(`(
+        client_name ILIKE ${idx} ESCAPE '!'
+        OR client_phone ILIKE ${idx} ESCAPE '!'
+        OR tracking_code ILIKE ${idx} ESCAPE '!'
+      )`);
+      values.push(appointmentSearchPattern(search));
+      idx++;
     }
 
     const limit = filter.limit && filter.limit > 0 ? filter.limit : 100;
@@ -671,6 +697,14 @@ export const appointmentRepository = {
       if (filter.date) list = list.filter((a) => a.booking_date === filter.date);
       if (filter.startDate) list = list.filter((a) => a.booking_date >= filter.startDate!);
       if (filter.endDate) list = list.filter((a) => a.booking_date <= filter.endDate!);
+      const search = filter.search?.trim().toLocaleLowerCase();
+      if (search) {
+        list = list.filter((appointment) =>
+          appointment.client_name.toLocaleLowerCase().includes(search) ||
+          appointment.client_phone.includes(search) ||
+          appointment.tracking_code.toLocaleLowerCase().includes(search)
+        );
+      }
       return list.length;
     }
 
@@ -694,8 +728,18 @@ export const appointmentRepository = {
       values.push(filter.startDate);
     }
     if (filter.endDate) {
-      conditions.push(`booking_date_greg <= $${idx++}::date`);
+      conditions.push(`booking_date_greg <= ${idx++}::date`);
       values.push(filter.endDate);
+    }
+    const search = filter.search?.trim();
+    if (search) {
+      conditions.push(`(
+        client_name ILIKE ${idx} ESCAPE '!'
+        OR client_phone ILIKE ${idx} ESCAPE '!'
+        OR tracking_code ILIKE ${idx} ESCAPE '!'
+      )`);
+      values.push(appointmentSearchPattern(search));
+      idx++;
     }
 
     const res = await query<{ total: number }>(
