@@ -203,6 +203,16 @@ describe('Admin API security & RBAC over HTTP (integration)', () => {
     expect(data.supportTickets.total).toBe(
       data.supportTickets.open + data.supportTickets.inProgress + data.supportTickets.resolved + data.supportTickets.closed
     );
+    expect(data.smsDelivery).toMatchObject({
+      total: expect.any(Number),
+      accepted: expect.any(Number),
+      failed: expect.any(Number),
+      pending: expect.any(Number),
+      periodDays: 30,
+    });
+    expect(data.smsDelivery.total).toBe(
+      data.smsDelivery.accepted + data.smsDelivery.failed + data.smsDelivery.pending
+    );
     expect(data.appointments.byStatus).toMatchObject({
       pending: expect.any(Number), confirmed: expect.any(Number), completed: expect.any(Number),
       cancelled: expect.any(Number), noShow: expect.any(Number),
@@ -429,8 +439,14 @@ describe('Admin API security & RBAC over HTTP (integration)', () => {
 describe('OTP authentication over HTTP (integration, real server OTP + dev SMS mock)', () => {
   const otpPhone = '09361234567';
 
-  it('POST /api/auth/otp/request issues an OTP via the real server pipeline', async () => {
+  it('POST /api/auth/otp/request issues an OTP via the real server pipeline and tracks it', async () => {
     getDevMockSmsProvider()?.clear();
+    const beforeResponse = await fetch(`${baseUrl}/api/admin/dashboard?range=30d`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    expect(beforeResponse.status).toBe(200);
+    const beforeMetrics = await beforeResponse.json();
+
     const res = await fetch(`${baseUrl}/api/auth/otp/request`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-NobatAra-Client': 'test' },
@@ -443,6 +459,16 @@ describe('OTP authentication over HTTP (integration, real server OTP + dev SMS m
     const sent = getDevMockSmsProvider()?.getLastSentOtp(otpPhone);
     expect(sent).toBeTruthy();
     expect(/^\d{6}$/.test(sent!.code)).toBe(true);
+
+    const afterResponse = await fetch(`${baseUrl}/api/admin/dashboard?range=30d`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    expect(afterResponse.status).toBe(200);
+    const afterMetrics = await afterResponse.json();
+    expect(afterMetrics.smsDelivery.total).toBe(beforeMetrics.smsDelivery.total + 1);
+    expect(afterMetrics.smsDelivery.accepted).toBe(beforeMetrics.smsDelivery.accepted + 1);
+    expect(afterMetrics.smsDelivery.pending).toBe(beforeMetrics.smsDelivery.pending);
+    expect(afterMetrics.smsDelivery.failed).toBe(beforeMetrics.smsDelivery.failed);
   });
 
   it('Immediate re-request is rate-limited with 429 (resend cooldown)', async () => {

@@ -39,6 +39,13 @@ export interface AdminDashboardResponse {
     resolved: number;
     closed: number;
   };
+  smsDelivery: {
+    total: number;
+    accepted: number;
+    failed: number;
+    pending: number;
+    periodDays: 30;
+  };
   trend: {
     range: DashboardTrendRange;
     granularity: 'day' | 'month';

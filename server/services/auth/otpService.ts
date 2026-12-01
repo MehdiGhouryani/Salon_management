@@ -7,6 +7,8 @@ import { getSmsProvider } from '../sms/index.ts';
 import { maskPhone } from '../sms/kavenegarProvider.ts';
 import { userRepository, type DbUser } from '../../repositories/userRepository.ts';
 import { clientRepository } from '../../repositories/clientRepository.ts';
+import { smsDeliveryRepository } from '../../repositories/smsDeliveryRepository.ts';
+import type { SmsSendResult } from '../sms/types.ts';
 
 export type OtpPurpose = 'login' | 'booking_verification' | 'admin_step_up';
 
@@ -130,12 +132,52 @@ export const otpService = {
       created_at: now,
     });
 
-    // Send OTP via SMS provider
+    // Create the privacy-safe delivery record BEFORE calling the gateway.
+    // If tracking cannot be written, skip the external send rather than create
+    // an unobservable production SMS attempt.
     const smsProvider = await getSmsProvider();
+    let deliveryAttemptId: string;
+    try {
+      deliveryAttemptId = await smsDeliveryRepository.createAttempt({
+        provider: smsProvider.getName(),
+        purpose,
+        maskedPhone: maskPhone(phoneNorm.national),
+      });
+    } catch {
+      console.error(`[OTP Service] SMS tracking unavailable; provider send skipped for ${maskPhone(phoneNorm.national)}`);
+      return {
+        success: false,
+        phoneE164: phoneNorm.e164,
+        phoneNational: phoneNorm.national,
+        resendAvailableInSeconds: 0,
+        expiresInSeconds: 0,
+        error: 'ثبت وضعیت ارسال پیامک در دسترس نیست. لطفا بعداً دوباره تلاش کنید.',
+        errorCode: 'SMS_TRACKING_UNAVAILABLE',
+        statusCode: 503,
+      };
+    }
+
     // Phase 14: OTP rate limits already applied above (cooldown + per-IP/phone
     // counters) BEFORE the provider is called — the provider can never be
     // leveraged for SMS flooding.
-    const sendResult = await smsProvider.sendOtp(phoneNorm.national, code);
+    let sendResult: SmsSendResult;
+    try {
+      sendResult = await smsProvider.sendOtp(phoneNorm.national, code);
+    } catch {
+      sendResult = { success: false, errorCode: 'SMS_PROVIDER_UNAVAILABLE' };
+    }
+
+    try {
+      await smsDeliveryRepository.completeAttempt(deliveryAttemptId, {
+        success: sendResult.success,
+        messageId: sendResult.messageId,
+        errorCode: sendResult.errorCode,
+      });
+    } catch {
+      // A pending row means the process could not persist the gateway response.
+      // It is not a queue and does not imply that the SMS is still sending.
+      console.error(`[OTP Service] SMS result could not be saved; attempt remains pending for ${maskPhone(phoneNorm.national)}`);
+    }
 
     if (!sendResult.success) {
       // Structured, generic client error — provider internals stay in logs.

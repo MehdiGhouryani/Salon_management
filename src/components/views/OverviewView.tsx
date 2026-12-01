@@ -66,6 +66,7 @@ export const OverviewView: React.FC = () => {
   const platform = dashboard.data?.platform;
   const appointmentSummary = dashboard.data?.appointments;
   const supportTicketCounts = dashboard.data?.supportTickets;
+  const smsDelivery = dashboard.data?.smsDelivery;
   const queue = isDemoMode
     ? { total: demoPendingSalons.length, items: demoPendingSalons.slice(0, 5) }
     : dashboard.data?.pendingQueue;
@@ -280,7 +281,7 @@ export const OverviewView: React.FC = () => {
         <section aria-labelledby="overview-operations-title" className="rounded-2xl border border-border-default bg-surface p-4 sm:p-5">
           <div className="border-b border-border-subtle pb-3">
             <h3 id="overview-operations-title" className="text-sm font-semibold text-text-main">وضعیت پشتیبانی و پیامک</h3>
-            <p className="mt-1 text-[11px] text-text-muted">آمار پشتیبانی از پایگاه داده؛ وضعیت رهگیری پیامک بر اساس قابلیت‌های فعلی سامانه</p>
+            <p className="mt-1 text-[11px] text-text-muted">آمار تیکت‌ها و تلاش‌های ارسال OTP در ۳۰ روز اخیر</p>
           </div>
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="rounded-xl bg-subsurface px-4 py-3">
@@ -300,10 +301,30 @@ export const OverviewView: React.FC = () => {
               </p>
             </div>
             <div className="rounded-xl bg-subsurface px-4 py-3">
-              <p className="text-xs text-text-muted">رهگیری ارسال پیامک</p>
-              <p className="mt-1 text-lg font-semibold text-text-main">آمار ثبت نمی‌شود</p>
-              <p className="mt-1 text-[11px] leading-relaxed text-text-muted">
-                نتیجه ارسال پیامک در پایگاه داده ذخیره نمی‌شود؛ بنابراین تعداد ارسال‌های موفق، ناموفق و پیامک‌های در صف فعلاً قابل گزارش نیست.
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold text-text-main">تلاش‌های ارسال OTP</p>
+                <span className="text-[10px] text-text-muted">۳۰ روز اخیر</span>
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                <div>
+                  <p className="text-[11px] text-text-muted">پذیرفته‌شده توسط درگاه</p>
+                  <p className="mt-1 text-xl font-semibold tabular-nums text-text-main">{smsDelivery ? formatNumber(smsDelivery.accepted) : '—'}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-text-muted">ناموفق</p>
+                  <p className="mt-1 text-xl font-semibold tabular-nums text-text-main">{smsDelivery ? formatNumber(smsDelivery.failed) : '—'}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-text-muted">نتیجه ثبت‌نشده</p>
+                  <p className="mt-1 text-xl font-semibold tabular-nums text-text-main">{smsDelivery ? formatNumber(smsDelivery.pending) : '—'}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-text-muted">کل تلاش‌ها</p>
+                  <p className="mt-1 text-xl font-semibold tabular-nums text-text-main">{smsDelivery ? formatNumber(smsDelivery.total) : '—'}</p>
+                </div>
+              </div>
+              <p className="mt-3 text-[10px] leading-relaxed text-text-muted">
+                پذیرش درگاه به معنی تحویل قطعی به گوشی نیست. نتیجه ثبت‌نشده معمولاً یعنی فرایند پیش از ذخیره پاسخ متوقف شده؛ این عدد صف ارسال فعال نیست.
               </p>
             </div>
           </div>
