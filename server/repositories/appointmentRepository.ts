@@ -216,15 +216,15 @@ export const appointmentRepository = {
       values.push(filter.startDate);
     }
     if (filter.endDate) {
-      conditions.push(`booking_date_greg <= ${idx++}::date`);
+      conditions.push(`booking_date_greg <= $${idx++}::date`);
       values.push(filter.endDate);
     }
     const search = filter.search?.trim();
     if (search) {
       conditions.push(`(
-        client_name ILIKE ${idx} ESCAPE '!'
-        OR client_phone ILIKE ${idx} ESCAPE '!'
-        OR tracking_code ILIKE ${idx} ESCAPE '!'
+        client_name ILIKE $${idx} ESCAPE '!'
+        OR client_phone ILIKE $${idx} ESCAPE '!'
+        OR tracking_code ILIKE $${idx} ESCAPE '!'
       )`);
       values.push(appointmentSearchPattern(search));
       idx++;
@@ -728,15 +728,15 @@ export const appointmentRepository = {
       values.push(filter.startDate);
     }
     if (filter.endDate) {
-      conditions.push(`booking_date_greg <= ${idx++}::date`);
+      conditions.push(`booking_date_greg <= $${idx++}::date`);
       values.push(filter.endDate);
     }
     const search = filter.search?.trim();
     if (search) {
       conditions.push(`(
-        client_name ILIKE ${idx} ESCAPE '!'
-        OR client_phone ILIKE ${idx} ESCAPE '!'
-        OR tracking_code ILIKE ${idx} ESCAPE '!'
+        client_name ILIKE $${idx} ESCAPE '!'
+        OR client_phone ILIKE $${idx} ESCAPE '!'
+        OR tracking_code ILIKE $${idx} ESCAPE '!'
       )`);
       values.push(appointmentSearchPattern(search));
       idx++;
