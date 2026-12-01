@@ -2,7 +2,9 @@ import express from 'express';
 import type { Request, Response } from 'express';
 import { safeInternalErrorMessage } from '../middleware/errorHandler.ts';
 import { requireSalonPermission } from '../middleware/auth.ts';
+import { withTransaction } from '../db/pool.ts';
 import { staffRepository } from '../repositories/staffRepository.ts';
+import { serviceRepository } from '../repositories/serviceRepository.ts';
 import { auditLogRepository } from '../repositories/auditLogRepository.ts';
 import { extractClientIp } from '../services/auth/sessionService.ts';
 import { normalizeIranianPhone } from '../utils/phone.ts';
@@ -21,17 +23,18 @@ salonStaffRouter.get('/staff', async (req: Request, res: Response): Promise<void
   try {
     const staff = await staffRepository.findBySalonId(salonId, !includeInactive);
     
-    // Attach assigned services count
-    const staffWithServices = await Promise.all(
-      staff.map(async (st) => {
-        const assigned = await staffRepository.getAssignedServices(st.id);
-        return {
-          ...st,
-          assignedServicesCount: assigned.length,
-          assignedServiceIds: assigned.map((a) => a.service_id),
-        };
-      })
+    // One batched mapping lookup keeps this endpoint at a constant query count.
+    const assignmentsByStaff = await staffRepository.getAssignedServicesForStaffIds(
+      staff.map((member) => member.id)
     );
+    const staffWithServices = staff.map((member) => {
+      const assigned = assignmentsByStaff.get(member.id) ?? [];
+      return {
+        ...member,
+        assignedServicesCount: assigned.length,
+        assignedServiceIds: assigned.map((mapping) => mapping.service_id),
+      };
+    });
 
     res.status(200).json({
       success: true,
@@ -185,27 +188,90 @@ salonStaffRouter.post(
         return;
       }
 
-      if (Array.isArray(serviceIds)) {
-        for (const sId of serviceIds) {
-          await staffRepository.assignService(staffId, sId);
-        }
-      } else if (serviceId) {
-        await staffRepository.assignService(
-          staffId,
-          serviceId,
-          customPrice,
-          customDuration,
-          isPrimary
-        );
+      if (serviceIds !== undefined && !Array.isArray(serviceIds)) {
+        res.status(400).json({
+          error: 'INVALID_SERVICE_IDS',
+          message: 'فهرست خدمات باید به صورت آرایه ارسال شود.',
+        });
+        return;
       }
+
+      const requestedIds: unknown[] = Array.isArray(serviceIds)
+        ? serviceIds
+        : serviceId
+          ? [serviceId]
+          : [];
+      const normalizedIds = requestedIds.map((value) =>
+        typeof value === 'string' ? value.trim() : ''
+      );
+      if (normalizedIds.length === 0 || normalizedIds.some((id) => !id)) {
+        res.status(400).json({
+          error: 'MISSING_SERVICE_IDS',
+          message: 'حداقل یک شناسه خدمت معتبر الزامی است.',
+        });
+        return;
+      }
+      const uniqueIds = Array.from(new Set(normalizedIds));
+      const singleServiceOptions = !Array.isArray(serviceIds);
+
+      const parsedCustomPrice =
+        customPrice === undefined || customPrice === null ? null : Number(customPrice);
+      const parsedCustomDuration =
+        customDuration === undefined || customDuration === null ? null : Number(customDuration);
+      if (
+        (parsedCustomPrice !== null && (!Number.isFinite(parsedCustomPrice) || parsedCustomPrice < 0)) ||
+        (parsedCustomDuration !== null && (!Number.isFinite(parsedCustomDuration) || parsedCustomDuration <= 0))
+      ) {
+        res.status(400).json({
+          error: 'INVALID_SERVICE_OVERRIDE',
+          message: 'قیمت اختصاصی باید صفر یا بیشتر و مدت اختصاصی باید بزرگ‌تر از صفر باشد.',
+        });
+        return;
+      }
+
+      // Validate the full requested set before writing anything. This prevents
+      // a partially applied bulk request and blocks cross-salon service IDs.
+      const servicesInSalon = await serviceRepository.findByIdsForSalon(salonId, uniqueIds);
+      if (servicesInSalon.length !== uniqueIds.length) {
+        res.status(404).json({
+          error: 'SERVICE_NOT_FOUND',
+          message: 'یک یا چند خدمت در فهرست خدمات همین سالن یافت نشد.',
+        });
+        return;
+      }
+
+      await withTransaction(async (client) => {
+        for (const requestedId of uniqueIds) {
+          await staffRepository.assignService(
+            staffId,
+            requestedId,
+            singleServiceOptions ? parsedCustomPrice : undefined,
+            singleServiceOptions ? parsedCustomDuration : undefined,
+            singleServiceOptions && isPrimary === true,
+            client
+          );
+        }
+        await auditLogRepository.create({
+          actor: req.user?.full_name || 'مدیر سالن',
+          actorRole: req.user?.platform_role || 'salon_manager',
+          action: 'اتصال خدمت به متخصص سالن',
+          target: `Staff:${staffId}`,
+          ipAddress: extractClientIp(req),
+          userAgent: String(req.headers['user-agent'] || 'Unknown'),
+          severity: 'info',
+          category: 'business',
+          details: { salonId, staffId, serviceIds: uniqueIds },
+        }, client);
+      });
 
       res.status(200).json({
         success: true,
         message: 'خدمات پرسنل با موفقیت اختصاص داده شد.',
       });
     } catch (err: any) {
-      res.status(500).json({
-        error: 'STAFF_SERVICES_ASSIGN_ERROR',
+      const statusCode = typeof err?.statusCode === 'number' ? err.statusCode : 500;
+      res.status(statusCode).json({
+        error: err?.code || 'STAFF_SERVICES_ASSIGN_ERROR',
         message: safeInternalErrorMessage(err),
       });
     }

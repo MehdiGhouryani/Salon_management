@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg';
 import { query, isDatabaseConfigured } from '../db/pool.ts';
+import { serviceRepository } from './serviceRepository.ts';
 
 export interface DbStaff {
   id: string;
@@ -323,12 +324,18 @@ export const staffRepository = {
     client?: PoolClient
   ): Promise<void> {
     if (!isDatabaseConfigured()) {
+      const staff = inMemoryStaff.get(staffId);
+      const service = await serviceRepository.findById(serviceId);
+      if (!staff || !service || staff.salon_id !== service.salon_id) {
+        throw new Error('A staff member can only be assigned to a service from the same salon.');
+      }
+
       const idx = inMemoryStaffServices.findIndex((m) => m.staff_id === staffId && m.service_id === serviceId);
       const mapping: DbStaffServiceMapping = {
         staff_id: staffId,
         service_id: serviceId,
-        custom_price: customPrice || null,
-        custom_duration_minutes: customDuration || null,
+        custom_price: customPrice ?? null,
+        custom_duration_minutes: customDuration ?? null,
         is_primary: isPrimary,
         created_at: new Date(),
       };
@@ -337,16 +344,25 @@ export const staffRepository = {
       return;
     }
 
-    await query(
-      `INSERT INTO staff_services (staff_id, service_id, custom_price, custom_duration_minutes, is_primary)
-       VALUES ($1, $2, $3, $4, $5)
+    const result = await query<{ staff_id: string }>(
+      `INSERT INTO staff_services (
+         staff_id, service_id, custom_price, custom_duration_minutes, is_primary
+       )
+       SELECT s.id, sv.id, $3, $4, $5
+       FROM staff s
+       INNER JOIN services sv ON sv.salon_id = s.salon_id
+       WHERE s.id = $1 AND sv.id = $2
        ON CONFLICT (staff_id, service_id) DO UPDATE
        SET custom_price = EXCLUDED.custom_price,
            custom_duration_minutes = EXCLUDED.custom_duration_minutes,
-           is_primary = EXCLUDED.is_primary`,
-      [staffId, serviceId, customPrice || null, customDuration || null, isPrimary],
+           is_primary = EXCLUDED.is_primary
+       RETURNING staff_id`,
+      [staffId, serviceId, customPrice ?? null, customDuration ?? null, isPrimary],
       client
     );
+    if (result.rows.length === 0) {
+      throw new Error('A staff member can only be assigned to a service from the same salon.');
+    }
   },
 
   /**
@@ -378,6 +394,39 @@ export const staffRepository = {
       client
     );
     return new Set(result.rows.map((row) => row.staff_id));
+  },
+
+  /**
+   * Loads all service mappings for a roster in a single query.
+   * Every requested staff ID is present in the map, even when it has no services.
+   */
+  async getAssignedServicesForStaffIds(
+    staffIds: string[],
+    client?: PoolClient
+  ): Promise<Map<string, DbStaffServiceMapping[]>> {
+    const ids = Array.from(new Set(staffIds.filter(Boolean)));
+    const byStaff = new Map<string, DbStaffServiceMapping[]>(ids.map((id) => [id, []]));
+    if (ids.length === 0) return byStaff;
+
+    if (!isDatabaseConfigured()) {
+      const candidates = new Set(ids);
+      for (const mapping of inMemoryStaffServices) {
+        if (candidates.has(mapping.staff_id)) byStaff.get(mapping.staff_id)?.push(mapping);
+      }
+      return byStaff;
+    }
+
+    const result = await query<DbStaffServiceMapping>(
+      `SELECT * FROM staff_services
+       WHERE staff_id = ANY($1::varchar[])
+       ORDER BY staff_id ASC, service_id ASC`,
+      [ids],
+      client
+    );
+    for (const mapping of result.rows) {
+      byStaff.get(mapping.staff_id)?.push(mapping);
+    }
+    return byStaff;
   },
 
   async getAssignedServices(staffId: string, client?: PoolClient): Promise<DbStaffServiceMapping[]> {

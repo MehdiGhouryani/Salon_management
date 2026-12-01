@@ -197,6 +197,64 @@ describe('Staff schedule (Phase 10, integration)', () => {
 });
 
 describe('Service assignments (Phase 10, integration)', () => {
+  it('assigns a valid bulk service set and returns assigned IDs in the staff roster', async () => {
+    const res = await fetch(`${baseUrl}/api/salon/sal-101/staff/stf-101/services`, {
+      method: 'POST',
+      headers: authHeaders(ownerToken),
+      body: JSON.stringify({ serviceIds: ['srv-102', 'srv-104'] }),
+    });
+    expect(res.status).toBe(200);
+
+    try {
+      const rosterRes = await fetch(`${baseUrl}/api/salon/sal-101/staff`, {
+        headers: authHeaders(ownerToken),
+      });
+      expect(rosterRes.status).toBe(200);
+      const roster = await rosterRes.json();
+      const member = roster.staff.find((item: any) => item.id === 'stf-101');
+      expect(member.assignedServiceIds).toEqual(expect.arrayContaining(['srv-102', 'srv-104']));
+      expect(member.assignedServicesCount).toBe(3);
+    } finally {
+      const { staffRepository } = await import('../../server/repositories/staffRepository.ts');
+      await staffRepository.removeServiceAssignment('stf-101', 'srv-102');
+      await staffRepository.removeServiceAssignment('stf-101', 'srv-104');
+    }
+  });
+
+  it('rejects a mixed valid/foreign-salon service set without partial assignment', async () => {
+    const { serviceRepository } = await import('../../server/repositories/serviceRepository.ts');
+    const { staffRepository } = await import('../../server/repositories/staffRepository.ts');
+    const foreignServiceId = 'srv-foreign-assignment-test';
+    await serviceRepository.create({
+      id: foreignServiceId,
+      salonId: 'sal-102',
+      name: 'خدمت متعلق به سالن دیگر',
+      category: 'hair',
+      categoryLabel: 'مو',
+      price: 100000,
+      durationMinutes: 30,
+      isActive: true,
+    });
+    const before = (await staffRepository.getAssignedServices('stf-101'))
+      .map((mapping: any) => mapping.service_id).sort();
+
+    try {
+      const res = await fetch(`${baseUrl}/api/salon/sal-101/staff/stf-101/services`, {
+        method: 'POST',
+        headers: authHeaders(ownerToken),
+        body: JSON.stringify({ serviceIds: ['srv-102', foreignServiceId] }),
+      });
+      expect(res.status).toBe(404);
+      expect((await res.json()).error).toBe('SERVICE_NOT_FOUND');
+      const after = (await staffRepository.getAssignedServices('stf-101'))
+        .map((mapping: any) => mapping.service_id).sort();
+      expect(after).toEqual(before);
+      expect(after).not.toContain('srv-102');
+    } finally {
+      await serviceRepository.delete(foreignServiceId);
+    }
+  });
+
   it('unassigns a service from staff; remaining list reflects it', async () => {
     const del = await fetch(`${baseUrl}/api/salon/sal-101/staff/stf-102/services/srv-103`, {
       method: 'DELETE',

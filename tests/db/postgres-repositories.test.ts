@@ -66,6 +66,50 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL repositories — migrations & per
     expect(Number(rawRow.rows[0].price)).toBe(500000);
   });
 
+  it('batch-loads staff service mappings and rejects cross-salon assignments on PostgreSQL', async () => {
+    await db.staffRepository.assignService(db.fixtures.staffId, db.fixtures.serviceId);
+    const mapping = await db.staffRepository.getAssignedServicesForStaffIds([
+      db.fixtures.staffId,
+      't3-unassigned-staff',
+    ]);
+    expect(mapping.get(db.fixtures.staffId)?.map((entry: any) => entry.service_id)).toEqual([
+      db.fixtures.serviceId,
+    ]);
+    expect(mapping.get('t3-unassigned-staff')).toEqual([]);
+
+    await db.salonRepository.create({
+      id: 't3-salon-other',
+      slug: 't3-other-salon',
+      name: 'سالن دوم تست',
+      ownerName: 'مالک دوم',
+      phone: '09370000011',
+      province: 'تهران',
+      city: 'تهران',
+      address: 'آدرس تست دوم',
+      status: 'active',
+      planExpiry: new Date('2027-01-01'),
+    });
+    await db.serviceRepository.create({
+      id: 't3-srv-foreign',
+      salonId: 't3-salon-other',
+      name: 'خدمت سالن دوم',
+      category: 'hair',
+      categoryLabel: 'مو',
+      price: 100000,
+      durationMinutes: 30,
+      isActive: true,
+    });
+
+    await expect(
+      db.staffRepository.assignService(db.fixtures.staffId, 't3-srv-foreign')
+    ).rejects.toThrow('same salon');
+    const scopedServices = await db.serviceRepository.findByIdsForSalon(
+      db.fixtures.salonId,
+      [db.fixtures.serviceId, 't3-srv-foreign']
+    );
+    expect(scopedServices.map((service: any) => service.id)).toEqual([db.fixtures.serviceId]);
+  });
+
   it('reads rows created outside the repository layer (memory-fallback tripwire)', async () => {
     // Row inserted ONLY via raw SQL — the in-memory adapter could never see it.
     await db.raw.query(

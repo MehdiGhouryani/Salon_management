@@ -80,6 +80,20 @@ describe('Service management & constraint validation (unit, in-memory)', () => {
 });
 
 describe('Staff & service assignment (unit, in-memory)', () => {
+  it('batch-loads mappings for a roster and returns empty entries for unassigned staff', async () => {
+    const mappings = await staffRepository.getAssignedServicesForStaffIds([
+      'stf-101',
+      'stf-102',
+      'stf-103',
+      'stf-unassigned',
+    ]);
+    expect(mappings.get('stf-101')?.map((mapping) => mapping.service_id)).toContain('srv-101');
+    expect(mappings.get('stf-102')?.map((mapping) => mapping.service_id)).toEqual(
+      expect.arrayContaining(['srv-103', 'srv-104'])
+    );
+    expect(mappings.get('stf-unassigned')).toEqual([]);
+  });
+
   it('Creates new specialist and assigns catalog services', async () => {
     const staffId = `stf-test-${Date.now()}`;
     const createdStaff = await staffRepository.create({

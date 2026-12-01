@@ -157,6 +157,36 @@ export const serviceRepository = {
     return res.rows;
   },
 
+  /**
+   * Resolves a requested service set only within the owning salon.
+   * The returned row count can be compared with the unique requested IDs
+   * before any staff-service mapping is written.
+   */
+  async findByIdsForSalon(
+    salonId: string,
+    serviceIds: string[],
+    client?: PoolClient
+  ): Promise<DbService[]> {
+    const ids = Array.from(new Set(serviceIds.map((id) => id.trim()).filter(Boolean)));
+    if (ids.length === 0) return [];
+
+    if (!isDatabaseConfigured()) {
+      const wanted = new Set(ids);
+      return Array.from(inMemoryServices.values()).filter(
+        (service) => service.salon_id === salonId && wanted.has(service.id)
+      );
+    }
+
+    const result = await query<DbService>(
+      `SELECT * FROM services
+       WHERE salon_id = $1 AND id = ANY($2::varchar[])
+       ORDER BY id ASC`,
+      [salonId, ids],
+      client
+    );
+    return result.rows;
+  },
+
   async create(dto: CreateServiceDto, client?: PoolClient): Promise<DbService> {
     if (!isDatabaseConfigured()) {
       const created: DbService = {
