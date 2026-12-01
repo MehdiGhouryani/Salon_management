@@ -19,7 +19,15 @@ export interface SmsBroadcastCampaign {
 export interface ClaimedSmsRecipient { id: string; salonId: string | null; salonName: string; maskedPhone: string; phoneHash: string; attemptCount: number; messageText: string; }
 
 export class SmsBroadcastError extends Error {
-  constructor(readonly code: string, message: string, readonly statusCode = 400) { super(message); this.name = 'SmsBroadcastError'; }
+  readonly code: string;
+  readonly statusCode: number;
+
+  constructor(code: string, message: string, statusCode = 400) {
+    super(message);
+    this.name = 'SmsBroadcastError';
+    this.code = code;
+    this.statusCode = statusCode;
+  }
 }
 
 export function hashSmsRecipientPhone(phone: string): string {
