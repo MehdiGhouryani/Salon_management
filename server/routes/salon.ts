@@ -143,10 +143,11 @@ salonRouter.get('/dashboard/overview', async (req: Request, res: Response): Prom
       hourCycle: 'h23',
     }).format(new Date());
 
-    const [dashboardAppointments, workingHours, staffList] = await Promise.all([
+    const [dashboardAppointments, workingHours, staffList, serviceList] = await Promise.all([
       appointmentRepository.findDashboardAppointments(salonId, targetDateStr, currentTimeTehran),
       salonRepository.getWorkingHours(salonId),
       staffRepository.findBySalonId(salonId, true),
+      serviceRepository.findBySalonId(salonId, false),
     ]);
     const { todayAppointments, upcomingAppointments } = dashboardAppointments;
 
@@ -191,6 +192,27 @@ salonRouter.get('/dashboard/overview', async (req: Request, res: Response): Prom
       price: a.price,
       action: 'نیازمند تایید مدیر سالن',
     }));
+    const serviceNames = new Map(serviceList.map((service) => [service.id, service.name]));
+    const staffNames = new Map(staffList.map((member) => [member.id, member.name]));
+    const mapDashboardAppointment = (appointment: typeof todayAppointments[number]) => ({
+      id: appointment.id,
+      trackingCode: appointment.tracking_code,
+      salonId: appointment.salon_id,
+      salonName: '',
+      serviceName: serviceNames.get(appointment.service_id) || appointment.service_id,
+      serviceCategory: '',
+      staffName: staffNames.get(appointment.staff_id) || appointment.staff_id,
+      clientName: appointment.client_name,
+      clientPhone: appointment.client_phone,
+      date: appointment.booking_date_greg || appointment.booking_date,
+      time: appointment.booking_time,
+      price: Number(appointment.price || 0),
+      paymentMethod: appointment.payment_method || 'in_person',
+      createdAt: appointment.created_at,
+      status: appointment.status,
+      endTime: appointment.end_time,
+      notes: appointment.notes,
+    });
 
     res.status(200).json({
       success: true,
@@ -214,21 +236,10 @@ salonRouter.get('/dashboard/overview', async (req: Request, res: Response): Prom
           : 'تعطیل',
       },
       urgentActions,
-      // Phase 10: next confirmed/pending appointments from Tehran-now onward
-      upcomingAppointments,
-      todayAppointments: todayAppointments.map((a) => ({
-        id: a.id,
-        trackingCode: a.tracking_code,
-        clientName: a.client_name,
-        clientPhone: a.client_phone,
-        bookingTime: a.booking_time,
-        endTime: a.end_time,
-        price: a.price,
-        status: a.status,
-        serviceId: a.service_id,
-        staffId: a.staff_id,
-        notes: a.notes,
-      })),
+      // Both collections use the same DTO so the frontend renders them
+      // without lossy snake_case/camelCase conversions.
+      upcomingAppointments: upcomingAppointments.map(mapDashboardAppointment),
+      todayAppointments: todayAppointments.map(mapDashboardAppointment),
     });
   } catch (err: any) {
     res.status(500).json({

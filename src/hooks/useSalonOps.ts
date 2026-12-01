@@ -77,13 +77,20 @@ export interface SalonCustomer {
 
 export interface DashboardStats {
   todayAppointments: SalonAppointment[];
+  todayAppointmentsCount: number;
+  activeBookingsCount: number;
   completedCount: number;
   confirmedCount: number;
   pendingCount: number;
   cancelledCount: number;
   noShowCount: number;
   collectedRevenue: number;
+  pendingCollectionRevenue: number;
+  totalEstimatedRevenue: number;
   capacityUsagePercent: number;
+  maxCapacitySlots: number;
+  isClosedToday: boolean;
+  workingHours: string;
   urgentActions: SalonAppointment[];
   upcomingAppointments: SalonAppointment[];
 }
@@ -247,32 +254,55 @@ export function useSalonOps(salonId: string, enabled: boolean) {
       if (!mounted.current) return;
       const mapAppt = (a: Record<string, any>): SalonAppointment => ({
         id: a.id,
-        trackingCode: a.tracking_code,
-        salonId: a.salon_id,
-        salonName: '',
-        serviceName: a.service_id,
-        serviceCategory: '',
-        staffName: a.staff_id,
-        clientName: a.client_name,
-        clientPhone: a.client_phone,
-        date: a.booking_date,
-        time: a.booking_time,
-        price: typeof a.price === 'string' ? parseInt(a.price, 10) : a.price,
-        paymentMethod: 'in_person',
-        createdAt: a.created_at,
+        trackingCode: a.trackingCode ?? a.tracking_code ?? '',
+        salonId: a.salonId ?? a.salon_id ?? salonId,
+        salonName: a.salonName ?? '',
+        serviceName: a.serviceName ?? a.service_name ?? a.serviceId ?? a.service_id ?? '',
+        serviceCategory: a.serviceCategory ?? '',
+        staffName: a.staffName ?? a.staff_name ?? a.staffId ?? a.staff_id ?? '',
+        clientName: a.clientName ?? a.client_name ?? '',
+        clientPhone: a.clientPhone ?? a.client_phone ?? '',
+        date: a.date ?? a.booking_date ?? data.date ?? '',
+        time: a.time ?? a.bookingTime ?? a.booking_time ?? '',
+        price: Number(a.price ?? 0),
+        paymentMethod: a.paymentMethod ?? a.payment_method ?? 'in_person',
+        createdAt: a.createdAt ?? a.created_at ?? '',
         status: a.status,
+        endTime: a.endTime ?? a.end_time ?? null,
+        notes: a.notes ?? null,
       });
+      const metrics = data.metrics || {};
+      const todayAppointments = (data.todayAppointments || []).map(mapAppt);
+      const upcomingAppointments = (data.upcomingAppointments || []).map(mapAppt);
+      const urgentActions = (data.urgentActions || []).map((action: Record<string, any>) => ({
+        ...mapAppt(action),
+        id: action.appointmentId ?? action.id ?? '',
+      }));
+      // Merge by id because a same-day future appointment appears in both
+      // today's full set and the next-10 upcoming queue.
+      const dashboardAppointments = Array.from(
+        new Map([...todayAppointments, ...upcomingAppointments].map((appointment) => [appointment.id, appointment])).values()
+      );
+      setAppointments(dashboardAppointments);
+      setAppointmentsTotal(metrics.todayAppointmentsCount ?? todayAppointments.length);
       setStats({
-        todayAppointments: (data.todayAppointments || []).map(mapAppt),
-        completedCount: data.completedCount ?? 0,
-        confirmedCount: data.confirmedCount ?? 0,
-        pendingCount: data.pendingCount ?? 0,
-        cancelledCount: data.cancelledCount ?? 0,
-        noShowCount: data.noShowCount ?? 0,
-        collectedRevenue: data.collectedRevenue ?? data.totalCollectedRevenue ?? 0,
-        capacityUsagePercent: data.capacityUsagePercent ?? 0,
-        urgentActions: (data.urgentActions || []).map(mapAppt),
-        upcomingAppointments: (data.upcomingAppointments || []).map(mapAppt),
+        todayAppointments,
+        todayAppointmentsCount: metrics.todayAppointmentsCount ?? todayAppointments.length,
+        activeBookingsCount: metrics.activeBookingsCount ?? 0,
+        completedCount: metrics.completedCount ?? 0,
+        confirmedCount: metrics.confirmedCount ?? 0,
+        pendingCount: metrics.pendingCount ?? 0,
+        cancelledCount: metrics.cancelledCount ?? 0,
+        noShowCount: metrics.noShowCount ?? 0,
+        collectedRevenue: Number(metrics.totalCollectedRevenue ?? 0),
+        pendingCollectionRevenue: Number(metrics.pendingCollectionRevenue ?? 0),
+        totalEstimatedRevenue: Number(metrics.totalEstimatedRevenue ?? 0),
+        capacityUsagePercent: metrics.capacityUsagePercent ?? 0,
+        maxCapacitySlots: metrics.maxCapacitySlots ?? 0,
+        isClosedToday: Boolean(metrics.isClosedToday),
+        workingHours: metrics.workingHours ?? '',
+        urgentActions,
+        upcomingAppointments,
       });
     } catch (err) {
       if (mounted.current) setError(safeError(err, 'خطا در بارگذاری آمار عملیاتی.'));
@@ -308,7 +338,6 @@ export function useSalonOps(salonId: string, enabled: boolean) {
   useEffect(() => {
     if (enabled && salonId) {
       loadCore();
-      loadAppointments();
       loadStats();
       loadCustomers();
     }
@@ -324,7 +353,7 @@ export function useSalonOps(salonId: string, enabled: boolean) {
           status,
           reason: reason || (status === 'cancelled' ? 'لغو توسط پرسنل سالن' : 'بروزرسانی توسط پرسنل سالن'),
         });
-        await Promise.all([loadAppointments(), loadStats()]);
+        await loadStats();
         return true;
       } catch (err) {
         setError(safeError(err, 'خطا در تغییر وضعیت نوبت.'));
@@ -342,7 +371,7 @@ export function useSalonOps(salonId: string, enabled: boolean) {
           bookingTime: newTime,
           staffId: newStaffId,
         });
-        await Promise.all([loadAppointments(), loadStats()]);
+        await loadStats();
         return true;
       } catch (err) {
         setError(safeError(err, 'خطا در جابجایی نوبت.'));
@@ -364,7 +393,7 @@ export function useSalonOps(salonId: string, enabled: boolean) {
     }): Promise<{ ok: boolean; trackingCode?: string; code?: string; message?: string }> => {
       try {
         const data = await api.post<{ trackingCode: string }>(`/api/salon/${salonId}/appointments`, v);
-        await Promise.all([loadAppointments(), loadStats(), loadCustomers()]);
+        await Promise.all([loadStats(), loadCustomers()]);
         return { ok: true, trackingCode: data.trackingCode };
       } catch (err) {
         if (err instanceof ApiError) {

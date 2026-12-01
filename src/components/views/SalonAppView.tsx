@@ -416,7 +416,9 @@ export const SalonAppView: React.FC = () => {
                   confirmed: ops.stats?.confirmedCount ?? 0,
                   pending: ops.stats?.pendingCount ?? 0,
                   cancelled: ops.stats?.cancelledCount ?? 0,
+                  todayAppointmentsCount: ops.stats?.todayAppointmentsCount ?? 0,
                   collectedRevenue: ops.stats?.collectedRevenue ?? 0,
+                  pendingCollectionRevenue: ops.stats?.pendingCollectionRevenue ?? 0,
                   upcomingCount: ops.stats?.upcomingAppointments?.length ?? 0,
                 }
           }
@@ -424,7 +426,6 @@ export const SalonAppView: React.FC = () => {
           error={!isDemoMode ? ops.error : ''}
           onRetry={!isDemoMode ? () => {
             ops.clearError();
-            ops.loadAppointments();
             ops.loadStats();
           } : undefined}
           onOpenBooking={setSelectedBooking}

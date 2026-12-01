@@ -15,11 +15,13 @@ const fa = (n: number) => toPersianDigits(String(n));
 const sum = (list: CustomerBooking[]) => list.reduce((s, b) => s + (b.price || 0), 0);
 
 interface TodayStats {
+  todayAppointmentsCount: number;
   completed: number;
   confirmed: number;
   pending: number;
   cancelled: number;
   collectedRevenue: number;
+  pendingCollectionRevenue: number;
   upcomingCount: number;
 }
 
@@ -220,19 +222,19 @@ export const TodayTab: React.FC<TodayTabProps> = ({
         <Figure
           lead
           label="در انتظار تسویه"
-          value={stats ? formatNumber(stats.collectedRevenue) : formatNumber(sum(pending))}
+          value={stats ? formatNumber(stats.pendingCollectionRevenue) : formatNumber(sum(pending))}
           unit="تومان"
           className="col-span-2 sm:col-span-1"
         />
         <Figure
           label={stats ? `تکمیل‌شده (${fa(stats.completed)})` : 'تسویه‌شده'}
-          value={stats ? formatNumber(sum(done)) : formatNumber(sum(done))}
+          value={formatNumber(stats ? stats.collectedRevenue : sum(done))}
           unit="تومان"
           className="border-t sm:border-t-0 sm:border-s border-[var(--border-subtle)]"
         />
         <Figure
           label="نوبت‌های امروز"
-          value={fa(stats ? stats.confirmed + stats.pending + stats.completed : active.length)}
+          value={fa(stats ? stats.todayAppointmentsCount : active.length)}
           className="border-t sm:border-t-0 border-s border-[var(--border-subtle)]"
         />
       </div>

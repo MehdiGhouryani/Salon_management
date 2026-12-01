@@ -241,6 +241,28 @@ describe('Appointments pagination & overview (Phase 10, integration)', () => {
     const data = await res.json();
     expect(Array.isArray(data.upcomingAppointments)).toBe(true);
     expect(data.upcomingAppointments.length).toBeGreaterThan(0);
+    expect(data.metrics).toMatchObject({
+      todayAppointmentsCount: expect.any(Number),
+      activeBookingsCount: expect.any(Number),
+      completedCount: expect.any(Number),
+      confirmedCount: expect.any(Number),
+      pendingCount: expect.any(Number),
+      cancelledCount: expect.any(Number),
+      totalCollectedRevenue: expect.any(Number),
+      pendingCollectionRevenue: expect.any(Number),
+      totalEstimatedRevenue: expect.any(Number),
+      capacityUsagePercent: expect.any(Number),
+    });
+    expect(data.upcomingAppointments[0]).toMatchObject({
+      id: expect.any(String),
+      trackingCode: expect.any(String),
+      clientName: expect.any(String),
+      clientPhone: expect.any(String),
+      serviceName: expect.any(String),
+      staffName: expect.any(String),
+      date: expect.any(String),
+      time: expect.any(String),
+    });
   });
 });
 
