@@ -32,6 +32,7 @@ export interface SalonProfile {
   features: string[] | null;
   status: string;
   plan: string;
+  planExpiry: string | null;
   verifiedBadge: boolean;
   rating: number | null;
   reviewsCount: number | null;
@@ -165,6 +166,7 @@ export function useSalonOps(salonId: string, enabled: boolean) {
         features: p.features,
         status: p.status,
         plan: p.plan,
+        planExpiry: p.planExpiry ?? p.plan_expiry ?? null,
         verifiedBadge: p.verifiedBadge,
         rating: p.rating,
         reviewsCount: p.reviewsCount,
@@ -365,12 +367,19 @@ export function useSalonOps(salonId: string, enabled: boolean) {
   );
 
   const rescheduleAppointment = useCallback(
-    async (appointmentId: string, newDate: string, newTime: string, newStaffId?: string): Promise<boolean> => {
+    async (
+      appointmentId: string,
+      newDate: string,
+      newTime: string,
+      newStaffId?: string,
+      notes?: string
+    ): Promise<boolean> => {
       try {
         await api.patch(`/api/salon/${salonId}/appointments/${appointmentId}/reschedule`, {
           bookingDate: newDate,
           bookingTime: newTime,
           staffId: newStaffId,
+          ...(notes !== undefined ? { notes } : {}),
         });
         await loadStats();
         return true;
@@ -379,7 +388,21 @@ export function useSalonOps(salonId: string, enabled: boolean) {
         return false;
       }
     },
-    [salonId, loadAppointments, loadStats]
+    [salonId, loadStats]
+  );
+
+  const updateAppointmentNotes = useCallback(
+    async (appointmentId: string, notes: string): Promise<boolean> => {
+      try {
+        await api.patch(`/api/salon/${salonId}/appointments/${appointmentId}/notes`, { notes });
+        await loadStats();
+        return true;
+      } catch (err) {
+        setError(safeError(err, 'خطا در ذخیره یادداشت نوبت.'));
+        return false;
+      }
+    },
+    [salonId, loadStats]
   );
 
   const createManualBooking = useCallback(
@@ -566,6 +589,7 @@ export function useSalonOps(salonId: string, enabled: boolean) {
     // mutations
     updateAppointmentStatus,
     rescheduleAppointment,
+    updateAppointmentNotes,
     createManualBooking,
     saveService,
     saveStaff,

@@ -405,6 +405,50 @@ describe('Appointments pagination & overview (Phase 10, integration)', () => {
 });
 
 describe('Status transitions & manual booking (Phase 10, integration)', () => {
+  it('saves internal appointment notes without changing the booked date or time', async () => {
+    const created = await bookingService.createBooking({
+      salonId: 'sal-101', serviceId: 'srv-101', staffId: 'stf-101',
+      bookingDate: STATUS_BOOKING_DATE, bookingTime: '12:00',
+      clientName: 'تست ذخیره یادداشت', clientPhone: '09362000119',
+      ipAddress: '127.0.0.1', userAgent: 'ops-test',
+    });
+
+    const noteOnly = await fetch(`${baseUrl}/api/salon/sal-101/appointments/${created.appointment.id}/notes`, {
+      method: 'PATCH',
+      headers: authHeaders(ownerToken),
+      body: JSON.stringify({ notes: 'درخواست رنگ خاص مشتری' }),
+    });
+    expect(noteOnly.status).toBe(200);
+
+    const afterNote = await fetch(`${baseUrl}/api/salon/sal-101/appointments/${created.appointment.id}`, {
+      headers: authHeaders(ownerToken),
+    });
+    const afterNoteData = await afterNote.json();
+    expect(afterNoteData.appointment.notes).toBe('درخواست رنگ خاص مشتری');
+    expect(afterNoteData.appointment.booking_date_greg || afterNoteData.appointment.booking_date).toContain(STATUS_BOOKING_DATE);
+    expect(afterNoteData.appointment.booking_time).toBe('12:00');
+
+    const moved = await fetch(`${baseUrl}/api/salon/sal-101/appointments/${created.appointment.id}/reschedule`, {
+      method: 'PATCH',
+      headers: authHeaders(ownerToken),
+      body: JSON.stringify({
+        bookingDate: STATUS_BOOKING_DATE,
+        bookingTime: '12:30',
+        staffId: 'stf-101',
+        notes: 'لطفاً با تناژ سرد انجام شود',
+      }),
+    });
+    expect(moved.status).toBe(200);
+
+    const finalResponse = await fetch(`${baseUrl}/api/salon/sal-101/appointments/${created.appointment.id}`, {
+      headers: authHeaders(ownerToken),
+    });
+    const finalData = await finalResponse.json();
+    expect(finalData.appointment.notes).toBe('لطفاً با تناژ سرد انجام شود');
+    expect(finalData.appointment.booking_date_greg || finalData.appointment.booking_date).toContain(STATUS_BOOKING_DATE);
+    expect(finalData.appointment.booking_time).toBe('12:30');
+  });
+
   it('invalid transition: completed appointment cannot become cancelled (409)', async () => {
     const created = await bookingService.createBooking({
       salonId: 'sal-101', serviceId: 'srv-101', staffId: 'stf-101',

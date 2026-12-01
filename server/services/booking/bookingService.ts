@@ -630,6 +630,7 @@ export const bookingService = {
     newDate: string;
     newTime: string;
     newStaffId?: string;
+    notes?: string | null;
     actorName?: string;
     actorUserId?: string;
     ipAddress?: string;
@@ -684,7 +685,8 @@ export const bookingService = {
         targetStaffId,
         params.actorName,
         params.actorUserId,
-        txClient
+        txClient,
+        params.notes
       );
       if (!moved) {
         throw new BookingError('خطا در جابجایی نوبت.', 500, 'RESCHEDULE_FAILED');

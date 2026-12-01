@@ -622,6 +622,23 @@ export const appointmentRepository = {
     return res.rows[0];
   },
 
+  async updateNotes(id: string, notes: string | null, client?: PoolClient): Promise<DbAppointment | null> {
+    if (!isDatabaseConfigured()) {
+      const existing = inMemoryAppointments.get(id);
+      if (!existing) return null;
+      existing.notes = notes;
+      existing.updated_at = new Date();
+      return existing;
+    }
+
+    const result = await query<DbAppointment>(
+      'UPDATE appointments SET notes = $2, updated_at = NOW() WHERE id = $1 RETURNING *',
+      [id, notes],
+      client
+    );
+    return result.rows[0] || null;
+  },
+
   async updateStatus(
     id: string,
     newStatus: AppointmentStatus,
@@ -779,7 +796,8 @@ export const appointmentRepository = {
     newStaffId?: string,
     changedByName?: string,
     changedByUserId?: string,
-    client?: PoolClient
+    client?: PoolClient,
+    notes?: string | null
   ): Promise<DbAppointment | null> {
     if (!isDatabaseConfigured()) {
       const existing = inMemoryAppointments.get(id);
@@ -793,6 +811,7 @@ export const appointmentRepository = {
       existing.booking_time = newTime;
       existing.end_time = newEndTime;
       if (newStaffId) existing.staff_id = newStaffId;
+      if (notes !== undefined) existing.notes = notes;
       existing.updated_at = new Date();
       return existing;
     }
@@ -816,10 +835,11 @@ export const appointmentRepository = {
              booking_time = $2,
              end_time = $3,
              staff_id = $4,
+             notes = CASE WHEN $7::boolean THEN $8::text ELSE notes END,
              updated_at = NOW()
          WHERE id = $5
          RETURNING *`,
-        [newDate, newTime, newEndTime, targetStaffId, id, canonicalNewDate.canonical],
+        [newDate, newTime, newEndTime, targetStaffId, id, canonicalNewDate.canonical, notes !== undefined, notes ?? null],
         txClient
       );
 

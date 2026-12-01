@@ -241,6 +241,65 @@ salonAppointmentsRouter.patch(
 );
 
 /**
+ * PATCH /api/salon/:salonId/appointments/:appointmentId/notes
+ * Updates an internal salon note without changing the booking schedule.
+ */
+salonAppointmentsRouter.patch(
+  '/appointments/:appointmentId/notes',
+  requireSalonPermission('manage_calendar'),
+  async (req: Request, res: Response): Promise<void> => {
+    const salonId = String(req.params.salonId);
+    const appointmentId = String(req.params.appointmentId);
+    const { notes } = req.body || {};
+
+    if (notes !== null && typeof notes !== 'string') {
+      res.status(400).json({ error: 'INVALID_NOTES', message: 'یادداشت نوبت معتبر نیست.' });
+      return;
+    }
+    if (typeof notes === 'string' && notes.length > 1000) {
+      res.status(400).json({ error: 'NOTES_TOO_LONG', message: 'یادداشت حداکثر می‌تواند ۱۰۰۰ نویسه باشد.' });
+      return;
+    }
+
+    try {
+      const appointment = await appointmentRepository.findById(appointmentId);
+      if (!appointment || appointment.salon_id !== salonId) {
+        res.status(404).json({ error: 'APPOINTMENT_NOT_FOUND', message: 'نوبت مورد نظر در این سالن یافت نشد.' });
+        return;
+      }
+
+      const updated = await appointmentRepository.updateNotes(
+        appointmentId,
+        typeof notes === 'string' ? notes.trim() || null : null
+      );
+      if (!updated) {
+        res.status(404).json({ error: 'APPOINTMENT_NOT_FOUND', message: 'نوبت مورد نظر یافت نشد.' });
+        return;
+      }
+
+      await auditLogRepository.create({
+        actor: req.user?.full_name || 'پرسنل سالن',
+        actorRole: req.user?.platform_role || 'staff',
+        action: 'ویرایش یادداشت نوبت',
+        target: `Appointment:${appointmentId}`,
+        ipAddress: extractClientIp(req),
+        userAgent: String(req.headers['user-agent'] || 'Unknown'),
+        severity: 'info',
+        category: 'business',
+        details: { salonId, notesUpdated: true },
+      }).catch(() => {});
+
+      res.status(200).json({ success: true, message: 'یادداشت نوبت ذخیره شد.', appointment: updated });
+    } catch (err: any) {
+      res.status(500).json({
+        error: err?.code || 'APPOINTMENT_NOTES_UPDATE_ERROR',
+        message: err?.message || 'خطا در ذخیره یادداشت نوبت.',
+      });
+    }
+  }
+);
+
+/**
  * PATCH /api/salon/:salonId/appointments/:appointmentId/reschedule
  * Reschedules appointment date/time with conflict validation
  */
@@ -250,13 +309,23 @@ salonAppointmentsRouter.patch(
   async (req: Request, res: Response): Promise<void> => {
     const salonId = String(req.params.salonId);
     const appointmentId = String(req.params.appointmentId);
-    const { bookingDate, bookingTime, staffId } = req.body || {};
+    const { bookingDate, bookingTime, staffId, notes } = req.body || {};
+    const hasNotes = Object.prototype.hasOwnProperty.call(req.body || {}, 'notes');
 
     if (!bookingDate || !bookingTime) {
       res.status(400).json({
         error: 'MISSING_DATE_TIME',
         message: 'تاریخ و ساعت جدید الزامی است.',
       });
+      return;
+    }
+
+    if (hasNotes && notes !== null && typeof notes !== 'string') {
+      res.status(400).json({ error: 'INVALID_NOTES', message: 'یادداشت نوبت معتبر نیست.' });
+      return;
+    }
+    if (typeof notes === 'string' && notes.length > 1000) {
+      res.status(400).json({ error: 'NOTES_TOO_LONG', message: 'یادداشت حداکثر می‌تواند ۱۰۰۰ نویسه باشد.' });
       return;
     }
 
@@ -271,6 +340,7 @@ salonAppointmentsRouter.patch(
         newDate: String(bookingDate),
         newTime: String(bookingTime),
         newStaffId: staffId ? String(staffId) : undefined,
+        notes: hasNotes ? (typeof notes === 'string' ? notes.trim() || null : null) : undefined,
         actorName: req.user?.full_name,
         actorUserId: req.user?.id,
         ipAddress: extractClientIp(req),
