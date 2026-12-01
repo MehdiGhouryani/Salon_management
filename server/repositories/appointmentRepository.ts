@@ -90,7 +90,7 @@ export interface PlatformDashboardMetrics {
     bookingValueThisMonth: number;
     collectedRevenueThisMonth: number;
   };
-  series: Array<{ date: string; appointments: number; cancelled: number; bookingValue: number; collectedRevenue: number }>;
+  series: Array<{ date: string; totalAppointments: number; appointments: number; cancelled: number; noShow: number; bookingValue: number; collectedRevenue: number }>;
 }
 
 // In-memory fallback map exclusively for development/test when database is not configured
@@ -991,7 +991,7 @@ export const appointmentRepository = {
       collectedRevenueThisMonth: 0,
     };
     const seriesMap = new Map<string, PlatformDashboardMetrics['series'][number]>(
-      bucketDates.map((date) => [date, { date, appointments: 0, cancelled: 0, bookingValue: 0, collectedRevenue: 0 }] as const)
+      bucketDates.map((date) => [date, { date, totalAppointments: 0, appointments: 0, cancelled: 0, noShow: 0, bookingValue: 0, collectedRevenue: 0 }] as const)
     );
 
     if (!isDatabaseConfigured()) {
@@ -1015,6 +1015,8 @@ export const appointmentRepository = {
         const bucket = granularity === 'month' ? bookingDate.slice(0, 7) + '-01' : bookingDate;
         const point = seriesMap.get(bucket);
         if (!point) continue;
+        point.totalAppointments += 1;
+        if (appointment.status === 'no_show') point.noShow += 1;
         if (isBookable) {
           point.appointments += 1;
           point.bookingValue += Number(appointment.price) || 0;
@@ -1050,15 +1052,17 @@ export const appointmentRepository = {
         [monthStart, monthEnd]
       ),
       query<{
-        bucket: string; appointments: string; cancelled: string;
+        bucket: string; total_appointments: string; appointments: string; cancelled: string; no_show: string;
         booking_value: string; collected_revenue: string;
       }>(
         `SELECT
            CASE WHEN $1::text = '12m'
              THEN to_char(date_trunc('month', booking_date_greg)::date, 'YYYY-MM-DD')
              ELSE to_char(booking_date_greg, 'YYYY-MM-DD') END AS bucket,
+           COUNT(*)::text AS total_appointments,
            COUNT(*) FILTER (WHERE status IN ('pending', 'confirmed', 'completed'))::text AS appointments,
            COUNT(*) FILTER (WHERE status = 'cancelled')::text AS cancelled,
+           COUNT(*) FILTER (WHERE status = 'no_show')::text AS no_show,
            COALESCE(SUM(price) FILTER (WHERE status IN ('pending', 'confirmed', 'completed')), 0)::text AS booking_value,
            COALESCE(SUM(price) FILTER (
              WHERE status = 'completed' AND payment_status = 'paid_in_person'
@@ -1083,8 +1087,10 @@ export const appointmentRepository = {
     for (const row of trendResult.rows) {
       const point = seriesMap.get(row.bucket);
       if (!point) continue;
+      point.totalAppointments = Number(row.total_appointments) || 0;
       point.appointments = Number(row.appointments) || 0;
       point.cancelled = Number(row.cancelled) || 0;
+      point.noShow = Number(row.no_show) || 0;
       point.bookingValue = Number(row.booking_value) || 0;
       point.collectedRevenue = Number(row.collected_revenue) || 0;
     }

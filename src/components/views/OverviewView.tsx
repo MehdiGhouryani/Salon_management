@@ -73,8 +73,10 @@ export const OverviewView: React.FC = () => {
     if (isDemoMode) {
       return DEMO_SERIES[range].map((point) => ({
         date: point.label,
+        totalAppointments: point.appointments,
         appointments: point.appointments,
         cancelled: 0,
+        noShow: 0,
         bookingValue: point.bookingValue,
         collectedRevenue: 0,
       }));
@@ -82,7 +84,22 @@ export const OverviewView: React.FC = () => {
     return dashboard.data?.trend.items || [];
   }, [dashboard.data, isDemoMode, range]);
 
+  const trendSummary = useMemo(() => {
+    const totalAppointments = trendItems.reduce((sum, item) => sum + item.totalAppointments, 0);
+    const validAppointments = trendItems.reduce((sum, item) => sum + item.appointments, 0);
+    const cancelled = trendItems.reduce((sum, item) => sum + item.cancelled, 0);
+    const noShow = trendItems.reduce((sum, item) => sum + item.noShow, 0);
+    return {
+      totalAppointments,
+      validAppointments,
+      cancelled,
+      noShow,
+      cancellationRate: totalAppointments > 0 ? (cancelled / totalAppointments) * 100 : 0,
+    };
+  }, [trendItems]);
+
   const maxTrendValue = Math.max(1, ...trendItems.flatMap((item) => [item.bookingValue, item.collectedRevenue]));
+  const maxAppointmentCount = Math.max(1, ...trendItems.map((item) => item.appointments));
 
   const openSalonDetails = (salon: Salon) => {
     setInspectedSalon(salon);
@@ -169,7 +186,7 @@ export const OverviewView: React.FC = () => {
       <section aria-labelledby="overview-trend-title" className="rounded-2xl border border-border-default bg-surface p-4 sm:p-5">
         <div className="flex flex-col justify-between gap-3 border-b border-border-subtle pb-3 sm:flex-row sm:items-center">
           <div>
-            <h3 id="overview-trend-title" className="text-sm font-semibold text-text-main">روند نوبت و ارزش خدمات</h3>
+            <h3 id="overview-trend-title" className="text-sm font-semibold text-text-main">روند رزرو و عملکرد مالی</h3>
             <p className="mt-1 text-[11px] text-text-muted">
               {isDemoMode ? 'نمودار نمونه پیش‌نمایش' : dashboard.data ? `${toPersianDigits(dashboard.data.trend.startDate)} تا ${toPersianDigits(dashboard.data.trend.endDate)}` : 'آمار بر اساس تاریخ رزرو'}
             </p>
@@ -196,6 +213,21 @@ export const OverviewView: React.FC = () => {
           <EmptyState className="mt-4" title="داده‌ای برای این بازه وجود ندارد" description="با ثبت نوبت‌های جدید، روند عملکرد در این بخش نمایش داده می‌شود." />
         ) : (
           <>
+            <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <div className="rounded-lg bg-subsurface px-3 py-2">
+                <p className="text-[11px] text-text-muted">کل نوبت‌های ثبت‌شده</p>
+                <p className="mt-1 text-base font-semibold tabular-nums text-text-main">{formatNumber(trendSummary.totalAppointments)}</p>
+              </div>
+              <div className="rounded-lg bg-subsurface px-3 py-2">
+                <p className="text-[11px] text-text-muted">نرخ لغو</p>
+                <p className="mt-1 text-base font-semibold tabular-nums text-text-main">{toPersianDigits(`${trendSummary.cancellationRate.toFixed(1)}٪`)}</p>
+                <p className="text-[10px] text-text-muted">لغو ÷ کل نوبت‌های ثبت‌شده</p>
+              </div>
+              <div className="rounded-lg bg-subsurface px-3 py-2">
+                <p className="text-[11px] text-text-muted">عدم مراجعه</p>
+                <p className="mt-1 text-base font-semibold tabular-nums text-text-main">{formatNumber(trendSummary.noShow)}</p>
+              </div>
+            </div>
             <div className="mt-4 flex items-center gap-4 text-[11px] text-text-muted">
               <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-brand" /> ارزش نوبت</span>
               {!isDemoMode && <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-emerald-500" /> تسویه‌شده</span>}
@@ -216,6 +248,26 @@ export const OverviewView: React.FC = () => {
                     </div>
                   );
                 })}
+              </div>
+            </div>
+            <div className="mt-5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] font-medium text-text-muted">نوبت‌های معتبر به تفکیک بازه</p>
+                <p className="text-[11px] tabular-nums text-text-muted">{formatNumber(trendSummary.validAppointments)} نوبت</p>
+              </div>
+              <div className="mt-2 flex h-12 items-end gap-2 overflow-x-auto" dir="ltr" role="img" aria-label="نمودار تعداد نوبت‌های معتبر در بازه انتخاب‌شده">
+                <div className={`flex h-full items-end gap-2 ${trendItems.length > 12 ? 'min-w-[760px]' : 'min-w-0 w-full'}`}>
+                  {trendItems.map((point, index) => {
+                    const showLabel = trendItems.length <= 12 || index === 0 || index === trendItems.length - 1 || index % 5 === 0;
+                    const height = point.appointments > 0 ? Math.max(3, (point.appointments / maxAppointmentCount) * 30) : 0;
+                    return (
+                      <div key={`count-${point.date}-${index}`} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1" title={`${formatNumber(point.appointments)} نوبت معتبر`}>
+                        <div className="w-full max-w-5 rounded-t-sm bg-brand/60" style={{ height: `${height}px` }} />
+                        <span className="h-3 whitespace-nowrap text-[8px] text-text-muted">{showLabel ? (isDemoMode ? point.date : formatTrendLabel(point, dashboard.data?.trend.granularity || 'day')) : ''}</span>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             </div>
             {isDemoMode && <p className="mt-2 text-[10px] text-text-muted">این نمودار فقط برای نمایش چیدمان است و مبنای گزارش‌گیری نیست.</p>}

@@ -5,8 +5,10 @@ import type { Salon } from '../types/admin';
 export type DashboardTrendRange = '7d' | '30d' | '12m';
 export interface DashboardTrendPoint {
   date: string;
+  totalAppointments: number;
   appointments: number;
   cancelled: number;
+  noShow: number;
   bookingValue: number;
   collectedRevenue: number;
 }

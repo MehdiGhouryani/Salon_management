@@ -199,6 +199,12 @@ describe('Admin API security & RBAC over HTTP (integration)', () => {
     });
     expect(data.trend.range).toBe('30d');
     expect(data.trend.items).toHaveLength(30);
+    expect(data.trend.items[0]).toMatchObject({
+      totalAppointments: expect.any(Number),
+      appointments: expect.any(Number),
+      cancelled: expect.any(Number),
+      noShow: expect.any(Number),
+    });
     expect(data.pendingQueue.total).toBe(data.platform.pendingSalons);
     expect(data.pendingQueue.items.length).toBeLessThanOrEqual(5);
   });

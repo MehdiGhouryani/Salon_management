@@ -126,7 +126,11 @@ describe('Appointment settlement and platform dashboard metrics (unit, in-memory
     const after = await appointmentRepository.getPlatformDashboardMetrics('7d');
     expect(after.summary.totalAppointments - before.summary.totalAppointments).toBe(1);
     expect(after.summary.collectedRevenueThisMonth - before.summary.collectedRevenueThisMonth).toBe(175000);
-    expect(after.series.find((point) => point.date === today)?.collectedRevenue).toBeGreaterThanOrEqual(175000);
+    const todayPoint = after.series.find((point) => point.date === today);
+    expect(todayPoint?.totalAppointments).toBe(1);
+    expect(todayPoint?.appointments).toBe(1);
+    expect(todayPoint?.noShow).toBe(0);
+    expect(todayPoint?.collectedRevenue).toBeGreaterThanOrEqual(175000);
   });
 });
 

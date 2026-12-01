@@ -121,28 +121,33 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL repositories — migrations & per
       { id: 't3-dashboard-a', code: 'T3-DASH-A', phone: '09370000201', time: '09:00', price: 110000 },
       { id: 't3-dashboard-b', code: 'T3-DASH-B', phone: '09370000202', time: '11:00', price: 220000 },
       { id: 't3-dashboard-c', code: 'T3-DASH-C', phone: '09370000203', time: '13:00', price: 330000 },
+      { id: 't3-dashboard-d', code: 'T3-DASH-D', phone: '09370000204', time: '15:00', price: 440000 },
     ];
     for (const row of fixtures) {
       await db.appointmentRepository.create({
         id: row.id, trackingCode: row.code, salonId: db.fixtures.salonId,
         serviceId: db.fixtures.serviceId, staffId: db.fixtures.staffId,
         clientName: 'رزرو داشبورد', clientPhone: row.phone, bookingDate: today,
-        bookingTime: row.time, endTime: row.time === '13:00' ? '14:00' : row.time === '11:00' ? '12:00' : '10:00',
+        bookingTime: row.time, endTime: row.time === '13:00' ? '14:00' : row.time === '11:00' ? '12:00' : row.time === '15:00' ? '16:00' : '10:00',
         price: row.price, paymentStatus: 'pending', status: 'confirmed', isDemo: false,
       });
     }
     await db.appointmentRepository.updateStatus('t3-dashboard-b', 'completed', 'پرسنل تست');
     await db.appointmentRepository.updateStatus('t3-dashboard-c', 'cancelled', 'پرسنل تست', 'لغو آزمایشی');
+    await db.appointmentRepository.updateStatus('t3-dashboard-d', 'no_show', 'پرسنل تست');
     const after = await db.appointmentRepository.getPlatformDashboardMetrics('7d');
-    expect(after.summary.totalAppointments - before.summary.totalAppointments).toBe(3);
+    expect(after.summary.totalAppointments - before.summary.totalAppointments).toBe(4);
     expect(after.summary.byStatus.confirmed - before.summary.byStatus.confirmed).toBe(1);
     expect(after.summary.byStatus.completed - before.summary.byStatus.completed).toBe(1);
     expect(after.summary.byStatus.cancelled - before.summary.byStatus.cancelled).toBe(1);
+    expect(after.summary.byStatus.noShow - before.summary.byStatus.noShow).toBe(1);
     expect(after.summary.bookingValueThisMonth - before.summary.bookingValueThisMonth).toBe(330000);
     expect(after.summary.collectedRevenueThisMonth - before.summary.collectedRevenueThisMonth).toBe(220000);
-    const point = (after.series as Array<{ date: string; appointments: number; cancelled: number; bookingValue: number; collectedRevenue: number }>).find((item) => item.date === today);
+    const point = after.series.find((item) => item.date === today);
+    expect(point?.totalAppointments).toBe(4);
     expect(point?.appointments).toBe(2);
     expect(point?.cancelled).toBe(1);
+    expect(point?.noShow).toBe(1);
     expect(point?.bookingValue).toBe(330000);
     expect(point?.collectedRevenue).toBe(220000);
   });
