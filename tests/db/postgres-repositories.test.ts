@@ -72,9 +72,10 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL repositories — migrations & per
       db.fixtures.staffId,
       't3-unassigned-staff',
     ]);
-    expect(mapping.get(db.fixtures.staffId)?.map((entry: any) => entry.service_id)).toEqual([
-      db.fixtures.serviceId,
-    ]);
+    expect(mapping.get(db.fixtures.staffId)?.map((entry: any) => entry.service_id)).toEqual(
+      expect.arrayContaining([db.fixtures.serviceId, db.fixtures.service2Id])
+    );
+    expect(mapping.get(db.fixtures.staffId)).toHaveLength(2);
     expect(mapping.get('t3-unassigned-staff')).toEqual([]);
 
     await db.salonRepository.create({
