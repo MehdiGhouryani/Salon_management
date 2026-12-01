@@ -572,8 +572,9 @@ Returns paginated list of salons with status filter and search term.
 
 Each salon row additionally carries **real operational aggregates** computed
 server-side (Phase 18 — the console never fabricates numbers):
-- `monthlyRevenue` — sum of confirmed/completed appointment prices whose
-  canonical `booking_date_greg` falls inside the current Asia/Tehran calendar month
+- `monthlyRevenue` — collected service value: completed appointments with
+  `payment_status = paid_in_person` whose canonical `booking_date_greg` falls
+  inside the current Asia/Tehran calendar month. Demo appointments are excluded.
 - `totalAppointments` — count of every appointment row for the salon
 - `activeStaffCount` — count of staff rows with `is_active = TRUE`
 

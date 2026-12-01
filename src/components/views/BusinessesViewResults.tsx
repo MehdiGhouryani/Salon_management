@@ -103,7 +103,7 @@ export const BusinessesViewResults: React.FC<BusinessesViewResultsProps> = ({
                         {/* Clean Metrics Row */}
                         <div className="grid grid-cols-3 gap-2 my-3 text-center">
                           <div className="p-2 rounded-xl bg-slate-50 dark:bg-subsurface border border-slate-100 dark:border-border-default/60">
-                            <span className="text-[11px] text-text-muted dark:text-text-muted block mb-0.5">گردش ماه</span>
+                            <span className="text-[11px] text-text-muted dark:text-text-muted block mb-0.5">وصولی ماه</span>
                             <span className="text-xs font-bold text-emerald-600 dark:text-status-success tabular-nums">
                               {formatCurrency(salon.monthlyRevenue, 'toman')}
                             </span>
@@ -212,7 +212,7 @@ export const BusinessesViewResults: React.FC<BusinessesViewResultsProps> = ({
                       <th className="py-3 px-4">مدیر و تماس</th>
                       <th className="py-3 px-4 hidden md:table-cell">شهر</th>
                       <th className="py-3 px-4 hidden sm:table-cell">پلن</th>
-                      <th className="py-3 px-4 hidden lg:table-cell">گردش ماه</th>
+                      <th className="py-3 px-4 hidden lg:table-cell">وصولی ماه</th>
                       <th className="py-3 px-4 hidden xl:table-cell">پرسنل</th>
                       <th className="py-3 px-4">وضعیت</th>
                       <th className="py-3 px-4 text-center">عملیات</th>

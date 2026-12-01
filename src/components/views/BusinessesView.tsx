@@ -208,7 +208,7 @@ export const BusinessesView: React.FC = () => {
       شهر: s.city,
       وضعیت: s.status,
       پلن: s.plan,
-      درآمد_ماهانه_تومان: s.monthlyRevenue,
+      وصولی_ماه_تومان: s.monthlyRevenue,
       تعداد_نوبت‌ها: s.totalAppointments,
       تعداد_پرسنل: s.activeStaffCount,
       تاریخ_ثبت: s.registeredAt,
@@ -473,7 +473,7 @@ export const BusinessesView: React.FC = () => {
                 sortBy === 'revenue' ? 'bg-surface text-text-main font-semibold border border-border-default' : 'hover:text-slate-800 dark:hover:text-text-main'
               }`}
             >
-              بیشترین درآمد
+              بیشترین وصولی
             </button>
             <button
               onClick={() => setSortBy('appointments')}

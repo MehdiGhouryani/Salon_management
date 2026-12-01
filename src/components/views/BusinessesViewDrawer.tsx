@@ -101,7 +101,7 @@ export const BusinessesViewDrawer: React.FC<BusinessesViewDrawerProps> = ({
             {/* Key Facts Grid */}
             <div className="grid grid-cols-2 gap-3 text-xs">
               <div className="p-3 bg-stone-50 dark:bg-surface rounded-xl border border-stone-200/80 dark:border-border-default">
-                <span className="text-text-muted block mb-1">گردش مالی ماه</span>
+                <span className="text-text-muted block mb-1">وصولی ماه جاری</span>
                 <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
                   {formatCurrency(salon.monthlyRevenue, 'toman')}
                 </span>

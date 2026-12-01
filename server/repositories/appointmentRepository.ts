@@ -921,7 +921,7 @@ export const appointmentRepository = {
     return aggregates;
   },
 
-  /** Total confirmed/completed revenue for the current Tehran calendar month. */
+  /** Total collected in-person service revenue for the current Tehran calendar month. */
   async getPlatformMonthlyRevenue(client?: PoolClient): Promise<number> {
     const monthStart = tehranMonthStart();
     const monthEnd = tehranMonthEnd(monthStart);

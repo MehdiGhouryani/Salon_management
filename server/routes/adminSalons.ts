@@ -16,8 +16,8 @@ export const adminSalonsRouter = express.Router();
  * Search and filter salons list for Super Admin panel.
  * Each row carries REAL operational aggregates (Phase 18) computed from the
  * appointments/staff tables — the console never receives fabricated numbers:
- *  - monthlyRevenue: sum of confirmed/completed appointment prices inside the
- *    current Asia/Tehran calendar month
+ *  - monthlyRevenue: collected in-person revenue for completed appointments
+ *    with payment_status = paid_in_person in the current Asia/Tehran month
  *  - totalAppointments: all appointment rows for the salon
  *  - activeStaffCount: staff rows with is_active = TRUE
  */

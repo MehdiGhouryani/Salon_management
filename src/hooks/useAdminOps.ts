@@ -118,8 +118,8 @@ export function useAdminOps(enabled: boolean) {
         );
         // Normalize server rows to the console's Salon shape. Phase 18: the
         // server computes REAL operational aggregates per salon (current-month
-        // revenue from confirmed/completed appointments, total appointments,
-        // active staff) — zero is only used when the server genuinely reports
+        // collected in-person revenue (completed + paid_in_person), total
+        // appointments and active staff — zero is only used when the server genuinely reports
         // no activity for that salon or omits the field.
         const normalized: AdminSalon[] = (data.salons || []).map((sv) => ({
           id: sv.id,
