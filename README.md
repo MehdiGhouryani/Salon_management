@@ -6,10 +6,10 @@
 |---|---|
 | فرانت‌اند | React 19 · Vite 8 · TypeScript · RTL |
 | بک‌اند | Node.js · Express · TypeScript (اجرا با tsx) |
-| دیتابیس | PostgreSQL 16 · زنجیره مهاجرت‌های 001 تا 011 |
+| دیتابیس | PostgreSQL 16 · زنجیره مهاجرت‌های 001 تا 012 |
 | آزمون‌ها | Vitest · PostgreSQL integration · Playwright |
 | شاخه توسعه | main؛ تغییرات مسیر فعلی مستقیماً روی همین شاخه ثبت می‌شوند |
-| آخرین تأیید CI | [Run 46481535204 — هر ۵ job موفق](https://github.com/MehdiGhouryani/Salon_management/actions/runs/46481535204) |
+| آخرین تأیید CI | [Run 46611633274 — هر ۵ job موفق](https://github.com/MehdiGhouryani/Salon_management/actions/runs/46611633274) |
 | انتشار | به محیط Staging یا Production مستقر نشده است |
 
 ## شروع سریع
@@ -22,13 +22,13 @@
 
 برای اجرای محلی با PostgreSQL:
 
-    npm run db:migrate       # migrations 001–011
+    npm run db:migrate       # migrations 001–012
     npm run db:seed          # canonical, idempotent fixtures
     npm run admin:bootstrap  # create the first super-admin (operator CLI)
 
 ## وضعیت قابلیت‌ها
 
-- **پیاده‌سازی سرورمحور:** احراز هویت OTP و نشست‌ها، کنترل نقش و عضویت سالن، ویترین، رزرو، تاریخچه مشتری، عملیات اصلی سالن، مدیریت سالن‌ها و کاربران، ممیزی، پشتیبانی، تنظیمات اتصال و منطق پرداخت اشتراک.
+- **پیاده‌سازی سرورمحور:** احراز هویت OTP و نشست‌ها، کنترل نقش و عضویت سالن، ویترین و موتور رزرو، جستجو و صفحه‌بندی سمت سرور، داشبورد روزانه و ظرفیت مبتنی بر ساعات واقعی متخصصان، تخصیص امن خدمات به پرسنل، مدیریت سالن‌ها و کاربران، ممیزی، پشتیبانی، تنظیمات اتصال و منطق پرداخت اشتراک.
 - **نیازمند تأیید ارائه‌دهنده واقعی:** ارسال SMS با حساب عملیاتی Kavenegar و تراکنش واقعی/Sandbox زرین‌پال.
 - **هنوز کامل نیست:** صف و عملیات ارسال همگانی/تلاش مجدد و مدیریت الگوهای SMS؛ مانیتورینگ واقعی CPU/RAM/Redis/WebSocket و لاگ زنده؛ API مدیریت سراسری Firewall/IP و نشست‌های همه کاربران.
 - **پیش‌نیاز انتشار:** Docker build و اجرای کانتینر، استقرار Staging، آزمون بازیابی Backup و بررسی دستی صفحه‌خوان/دستگاه واقعی.

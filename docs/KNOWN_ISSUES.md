@@ -1,7 +1,7 @@
 # NobatAra — Known Issues, Risks & Architectural Gaps
 
 **Baseline audit:** 2026-10-19  
-**Current reconciliation:** 2026-11-30  
+**Current reconciliation:** 2026-12-01  
 
 Sections 1–3 below preserve the October 2026 pre-hardening findings for historical
 traceability. They are not a list of currently exploitable vulnerabilities. Their
@@ -92,7 +92,18 @@ and operator prerequisites are listed in the final section.
 | **ISSUE-ARCH-03** False success feedback on infrastructure ops | **REMEDIATED** | Health probes are real (`/api/health/ready` DB probe); simulated ops labeled; fail-closed DB errors (503) |
 | **ISSUE-UX-01** Floating switcher on ultra-small displays | **REMEDIATED** | Persona switch moved into the environment strip (UI track); overflow asserted at 360px in E2E |
 
-## Current open items (reviewed 2026-11-30)
+## Current implementation updates (verified 2026-12-01)
+
+The following fixes were added after the historical Phase 18 ledger and verified on
+`main` by [CI Run 46611633274](https://github.com/MehdiGhouryani/Salon_management/actions/runs/46611633274):
+
+- Salon dashboard metrics are mapped from the server's nested `metrics` object; the daily list consumes the complete target-day set and the bounded next-10 queue. Collected and pending collection revenue are displayed separately.
+- Appointment search by client name, phone or tracking code is applied in the repository before `LIMIT/OFFSET`; the count query uses the same filters.
+- Staff-service assignment validates both entities belong to the same salon, bulk changes and their audit record share a transaction, and the staff roster loads service mappings in one batch query.
+- Daily theoretical capacity uses each active specialist's effective schedule (staff-specific hours override salon-wide hours); the 60-minute slot estimate is calculated per specialist, with no fallback capacity when the active roster is empty.
+- Latest verification: all five CI jobs passed; the run executed 36 PostgreSQL-backed tests and 18 browser E2E tests.
+
+## Current open items (reviewed 2026-12-01)
 
 | Item | Current status / next evidence |
 | :--- | :--- |

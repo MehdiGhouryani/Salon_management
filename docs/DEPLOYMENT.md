@@ -21,7 +21,7 @@ Node.js API + static SPA (Express, port 8080)          <- this repo, Dockerfile
    |-- /api/salon/:id   tenant panel (membership-gated)
    |-- /api/admin       super-admin governance (RBAC + audit)
    |-- /api/health      liveness (no DB) / readiness (DB probe)
-   +-- PostgreSQL 16    canonical data (migrations 001-011)
+   +-- PostgreSQL 16    canonical data (migrations 001-012)
 ```
 
 Key modules: `server/services/booking/bookingRules.ts` (single booking engine),
@@ -49,7 +49,7 @@ Full variable reference with defaults lives in `.env.example` (dev) and
 2. **Configure secrets** in the platform secret manager (never in git).
 3. **Build** `docker build -t nobatara:latest .` (multi-stage, non-root, healthcheck).
 4. **Migrate once before first start:** `DATABASE_URL=... npm run db:migrate` -
-   applies migrations 001-011 in order inside transactions; tracked in `schema_migrations`;
+   applies migrations 001-012 in order inside transactions; tracked in `schema_migrations`;
    startup never auto-migrates.
 5. **Verify:** `curl /api/health/live` (200, DB-independent) and
    `/api/health/ready` (200 when DB reachable). Log in via OTP, book a test

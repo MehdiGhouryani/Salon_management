@@ -1,6 +1,6 @@
 # NobatAra — Security & Compliance Architecture
 
-**Baseline audit:** 2026-10-19 · **Current code/doc reconciliation:** 2026-11-30  
+**Baseline audit:** 2026-10-19 · **Current code/doc reconciliation:** 2026-12-01  
 **Status:** Implemented architecture + verification state per control  
 
 ---
