@@ -16,9 +16,10 @@ export class NullSmsProvider implements SmsProvider {
   }
 
   async sendOtp(_phone: string, _code: string): Promise<SmsSendResult> {
-    return {
-      success: false,
-      error: this.reason,
-    };
+    return { success: false, error: this.reason, errorCode: 'SMS_PROVIDER_NOT_CONFIGURED' };
+  }
+
+  async sendText(_phone: string, _message: string): Promise<SmsSendResult> {
+    return { success: false, error: this.reason, errorCode: 'SMS_PROVIDER_NOT_CONFIGURED' };
   }
 }

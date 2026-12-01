@@ -55,6 +55,47 @@ export class KavenegarSmsProvider implements SmsProvider {
   }
 
   /**
+   * Sends one plain-text message. Transport failures are outcome-unknown and
+   * are not automatically retried because the provider may already have accepted it.
+   */
+  async sendText(phone: string, message: string): Promise<SmsSendResult> {
+    if (!this.isConfigured()) return { success: false, errorCode: 'SMS_PROVIDER_NOT_CONFIGURED' };
+
+    const receptor = phone.startsWith('+98') ? '0' + phone.substring(3) : phone;
+    const masked = maskPhone(receptor);
+    const url = 'https://api.kavenegar.com/v1/' + this.apiKey + '/sms/send.json';
+    try {
+      const params = new URLSearchParams({ receptor, message });
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: params,
+        signal: AbortSignal.timeout(this.timeoutMs),
+      });
+      if (response.status >= 500) {
+        console.warn('[SMS:Kavenegar] broadcast outcome unknown after gateway 5xx for ' + masked);
+        return { success: false, errorCode: 'SMS_PROVIDER_OUTCOME_UNKNOWN' };
+      }
+
+      const data: any = await response.json().catch(() => null);
+      const entry = data?.entries?.[0];
+      if (response.ok && data?.return?.status === 200 && entry?.messageid) {
+        return { success: true, messageId: String(entry.messageid), cost: entry.cost || 0 };
+      }
+      if (!data?.return?.status) {
+        return { success: false, errorCode: response.ok ? 'SMS_PROVIDER_INVALID_RESPONSE' : 'SMS_PROVIDER_REJECTED' };
+      }
+      const cls = classifyKavenegarError(data.return.status);
+      console.warn('[SMS:Kavenegar] broadcast rejected for ' + masked + ': ' + cls.code);
+      return { success: false, errorCode: cls.code };
+    } catch (err: any) {
+      const isTimeout = err?.name === 'AbortError' || err?.name === 'TimeoutError';
+      console.warn('[SMS:Kavenegar] broadcast outcome unknown (' + (isTimeout ? 'timeout' : 'network error') + ') for ' + masked);
+      return { success: false, errorCode: 'SMS_PROVIDER_OUTCOME_UNKNOWN' };
+    }
+  }
+
+  /**
    * Sends one OTP via Kavenegar verify/lookup.
    *
    * Reliability contract (Phase 14):

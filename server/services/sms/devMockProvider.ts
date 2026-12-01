@@ -9,6 +9,7 @@ export interface MockOtpRecord {
 
 export class DevMockSmsProvider implements SmsProvider {
   private readonly sentOtps: MockOtpRecord[] = [];
+  private readonly sentMessages: Array<{ phone: string; message: string; timestamp: Date }> = [];
 
   constructor() {
     if (config.isProduction) {
@@ -55,6 +56,13 @@ export class DevMockSmsProvider implements SmsProvider {
     };
   }
 
+  async sendText(phone: string, message: string): Promise<SmsSendResult> {
+    if (config.isProduction) return { success: false, errorCode: 'SMS_MOCK_DISABLED_IN_PRODUCTION' };
+    this.sentMessages.push({ phone, message, timestamp: new Date() });
+    if (this.sentMessages.length > 50) this.sentMessages.shift();
+    return { success: true, messageId: 'mock-text-' + Date.now(), cost: 0 };
+  }
+
   /**
    * Helper for automated test runner to inspect the last sent OTP
    */
@@ -67,5 +75,6 @@ export class DevMockSmsProvider implements SmsProvider {
 
   clear(): void {
     this.sentOtps.length = 0;
+    this.sentMessages.length = 0;
   }
 }

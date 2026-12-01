@@ -17,6 +17,7 @@ import { adminSalonsRouter } from './adminSalons.ts';
 import { adminUsersRouter } from './adminUsers.ts';
 import { adminSupportRouter } from './adminSupport.ts';
 import { adminIntegrationsRouter } from './adminIntegrations.ts';
+import { adminSmsRouter } from './adminSms.ts';
 import {
   getIntegrationRuntime,
   type ZarinpalIntegrationSettings,
@@ -34,6 +35,7 @@ adminRouter.use(adminSalonsRouter);
 adminRouter.use(adminUsersRouter);
 adminRouter.use(adminSupportRouter);
 adminRouter.use(adminIntegrationsRouter);
+adminRouter.use(adminSmsRouter);
 
 /** GET /api/admin/dashboard?range=7d|30d|12m — real, demo-excluded overview data. */
 adminRouter.get('/dashboard', async (req: Request, res: Response): Promise<void> => {

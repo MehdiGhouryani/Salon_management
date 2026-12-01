@@ -11,4 +11,5 @@ export interface SmsProvider {
   getName(): string;
   isConfigured(): boolean;
   sendOtp(phone: string, code: string, template?: string): Promise<SmsSendResult>;
+  sendText(phone: string, message: string): Promise<SmsSendResult>;
 }

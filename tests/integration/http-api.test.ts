@@ -174,6 +174,22 @@ describe('Admin API security & RBAC over HTTP (integration)', () => {
     expect(typeof data.platform.activeStaffCount === 'number').toBe(true);
   });
 
+  it('protects operational SMS queue endpoints and refuses an in-memory queue', async () => {
+    const anonymous = await fetch(`${baseUrl}/api/admin/sms/overview`);
+    expect(anonymous.status).toBe(401);
+
+    const regular = await fetch(`${baseUrl}/api/admin/sms/overview`, {
+      headers: { Authorization: `Bearer ${regUserToken}` },
+    });
+    expect(regular.status).toBe(403);
+
+    const admin = await fetch(`${baseUrl}/api/admin/sms/overview`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    expect(admin.status).toBe(503);
+    expect((await admin.json()).error).toBe('SMS_QUEUE_DATABASE_UNAVAILABLE');
+  });
+
   it('serves the real dashboard contract and validates the selected period', async () => {
     const anonymous = await fetch(`${baseUrl}/api/admin/dashboard?range=30d`);
     expect(anonymous.status).toBe(401);
