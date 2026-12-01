@@ -12,6 +12,64 @@ import { appointmentRepository } from '../../server/repositories/appointmentRepo
 import { serviceRepository } from '../../server/repositories/serviceRepository.ts';
 import { staffRepository } from '../../server/repositories/staffRepository.ts';
 
+describe('Staff-based daily capacity', () => {
+  it('uses per-staff overrides, inherits salon hours, and excludes closed staff', async () => {
+    const { calculateStaffCapacity } = await import('../../server/utils/salonCapacity.ts');
+    const makeHours = (staffId: string | null, start: string, end: string, isClosed = false) => ({
+      id: `wh-${staffId ?? 'salon'}`,
+      salon_id: 'sal-101',
+      staff_id: staffId,
+      day_of_week: 2,
+      start_time: start,
+      end_time: end,
+      is_closed: isClosed,
+      created_at: new Date(),
+      updated_at: new Date(),
+    });
+
+    const capacity = calculateStaffCapacity(
+      ['staff-a', 'staff-b', 'staff-c'],
+      [
+        makeHours(null, '09:00', '18:00'),
+        makeHours('staff-a', '10:00', '14:00'),
+        makeHours('staff-b', '09:00', '18:00', true),
+      ],
+      2
+    );
+    expect(capacity).toEqual({
+      totalOperatingMinutes: 780,
+      maxCapacitySlots: 13,
+      isClosedToday: false,
+    });
+  });
+
+  it('does not invent capacity when there are no active staff or no effective hours', async () => {
+    const { calculateStaffCapacity } = await import('../../server/utils/salonCapacity.ts');
+    const salonHours = [{
+      id: 'wh-salon',
+      salon_id: 'sal-101',
+      staff_id: null,
+      day_of_week: 2,
+      start_time: '09:00',
+      end_time: '18:00',
+      is_closed: false,
+      created_at: new Date(),
+      updated_at: new Date(),
+    }];
+
+    expect(calculateStaffCapacity([], salonHours, 2)).toEqual({
+      totalOperatingMinutes: 0,
+      maxCapacitySlots: 0,
+      isClosedToday: true,
+    });
+    expect(calculateStaffCapacity(['staff-a'], [], 2)).toEqual({
+      totalOperatingMinutes: 0,
+      maxCapacitySlots: 0,
+      isClosedToday: true,
+    });
+  });
+});
+
 describe('Tenant isolation (unit, in-memory)', () => {
   it('Salon manager can access profile and dashboard of their own salon', async () => {
     const salon = await salonRepository.findById('sal-101');

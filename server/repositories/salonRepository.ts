@@ -548,6 +548,21 @@ export const salonRepository = {
     return res.rows[0] || null;
   },
 
+  async getAllWorkingHours(salonId: string, client?: PoolClient): Promise<DbWorkingHour[]> {
+    if (!isDatabaseConfigured()) {
+      return inMemoryWorkingHours.get(salonId) || [];
+    }
+
+    const res = await query<DbWorkingHour>(
+      `SELECT * FROM working_hours
+       WHERE salon_id = $1
+       ORDER BY staff_id NULLS FIRST, day_of_week ASC`,
+      [salonId],
+      client
+    );
+    return res.rows;
+  },
+
   async getWorkingHours(salonId: string, client?: PoolClient): Promise<DbWorkingHour[]> {
     if (!isDatabaseConfigured()) {
       return inMemoryWorkingHours.get(salonId) || [];

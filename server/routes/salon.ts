@@ -18,6 +18,7 @@ import { auditLogRepository } from '../repositories/auditLogRepository.ts';
 import { bookingService } from '../services/booking/bookingService.ts';
 import { extractClientIp } from '../services/auth/sessionService.ts';
 import { parseBookingDateInput } from '../utils/jalali.ts';
+import { calculateStaffCapacity } from '../utils/salonCapacity.ts';
 
 /** Canonical "today" in the Asia/Tehran business timezone (Gregorian YYYY-MM-DD). */
 function tehranTodayIso(): string {
@@ -143,9 +144,9 @@ salonRouter.get('/dashboard/overview', async (req: Request, res: Response): Prom
       hourCycle: 'h23',
     }).format(new Date());
 
-    const [dashboardAppointments, workingHours, staffList, serviceList] = await Promise.all([
+    const [dashboardAppointments, allWorkingHours, staffList, serviceList] = await Promise.all([
       appointmentRepository.findDashboardAppointments(salonId, targetDateStr, currentTimeTehran),
-      salonRepository.getWorkingHours(salonId),
+      salonRepository.getAllWorkingHours(salonId),
       staffRepository.findBySalonId(salonId, true),
       serviceRepository.findBySalonId(salonId, false),
     ]);
@@ -155,7 +156,9 @@ salonRouter.get('/dashboard/overview', async (req: Request, res: Response): Prom
     const dayOfWeek = requestedDate
       ? requestedDate.weekday
       : parseBookingDateInput(targetDateStr)!.weekday;
-    const todayWorkingHour = workingHours.find((w) => w.day_of_week === dayOfWeek);
+    const todayWorkingHour = allWorkingHours.find(
+      (workingHour) => workingHour.staff_id === null && workingHour.day_of_week === dayOfWeek
+    );
 
     // Filter appointments for target date — canonical Gregorian comparison
     // (in-memory rows store canonical strings since Phase 06; legacy Jalali
@@ -169,18 +172,18 @@ salonRouter.get('/dashboard/overview', async (req: Request, res: Response): Prom
     const totalCollectedRevenue = completedAppts.reduce((sum, a) => sum + Number(a.price || 0), 0);
     const pendingCollectionRevenue = confirmedAppts.reduce((sum, a) => sum + Number(a.price || 0), 0);
 
-    // Calculate theoretical day capacity
-    let totalOperatingMinutes = 0;
-    if (todayWorkingHour && !todayWorkingHour.is_closed) {
-      const [startH, startM] = todayWorkingHour.start_time.split(':').map(Number);
-      const [endH, endM] = todayWorkingHour.end_time.split(':').map(Number);
-      totalOperatingMinutes = (endH * 60 + endM) - (startH * 60 + startM);
-    }
-    const activeStaffCount = staffList.length || 1;
-    // Average 60 min slots per specialist
-    const maxCapacitySlots = Math.max(0, Math.floor((totalOperatingMinutes / 60) * activeStaffCount));
+    // Theoretical 60-minute capacity is calculated per active specialist:
+    // staff-specific hours override the salon-wide schedule; no staff means 0.
+    const capacity = calculateStaffCapacity(
+      staffList.map((member) => member.id),
+      allWorkingHours,
+      dayOfWeek
+    );
+    const { maxCapacitySlots } = capacity;
     const activeBookingsCount = completedAppts.length + confirmedAppts.length;
-    const capacityUsagePercent = maxCapacitySlots > 0 ? Math.min(100, Math.round((activeBookingsCount / maxCapacitySlots) * 100)) : 0;
+    const capacityUsagePercent = maxCapacitySlots > 0
+      ? Math.min(100, Math.round((activeBookingsCount / maxCapacitySlots) * 100))
+      : 0;
 
     // Urgent actions: pending appointments awaiting review
     const urgentActions = pendingAppts.map((a) => ({
@@ -230,10 +233,12 @@ salonRouter.get('/dashboard/overview', async (req: Request, res: Response): Prom
         totalEstimatedRevenue: totalCollectedRevenue + pendingCollectionRevenue,
         maxCapacitySlots,
         capacityUsagePercent,
-        isClosedToday: !todayWorkingHour || todayWorkingHour.is_closed,
-        workingHours: todayWorkingHour
-          ? `${todayWorkingHour.start_time} الی ${todayWorkingHour.end_time}`
-          : 'تعطیل',
+        isClosedToday: capacity.isClosedToday,
+        workingHours: capacity.isClosedToday
+          ? 'تعطیل'
+          : todayWorkingHour && !todayWorkingHour.is_closed
+            ? `${todayWorkingHour.start_time} الی ${todayWorkingHour.end_time}`
+            : 'برنامه اختصاصی متخصصان',
       },
       urgentActions,
       // Both collections use the same DTO so the frontend renders them

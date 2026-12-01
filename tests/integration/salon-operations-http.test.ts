@@ -306,6 +306,68 @@ describe('Appointments pagination & overview (Phase 10, integration)', () => {
   });
 
 
+  it('capacity respects staff-specific hours instead of multiplying salon hours', async () => {
+    const { parseBookingDateInput } = await import('../../server/utils/jalali.ts');
+    const { salonRepository } = await import('../../server/repositories/salonRepository.ts');
+    const { staffRepository } = await import('../../server/repositories/staffRepository.ts');
+    const weekday = parseBookingDateInput(OPS_BOOKING_DATE)!.weekday;
+    const previousHours = await salonRepository.getAllWorkingHours('sal-101');
+    const previousStaffHours = previousHours
+      .filter((row) => row.staff_id === 'stf-101')
+      .map((row) => ({
+        dayOfWeek: row.day_of_week,
+        startTime: row.start_time,
+        endTime: row.end_time,
+        isClosed: row.is_closed,
+      }));
+    const salonWide = previousHours.find(
+      (row) => row.staff_id === null && row.day_of_week === weekday
+    );
+    const activeStaff = await staffRepository.findBySalonId('sal-101', true);
+    const originalMinutes = activeStaff.reduce((sum, member) => {
+      const specific = previousHours.find(
+        (row) => row.staff_id === member.id && row.day_of_week === weekday
+      );
+      const effective = specific ?? salonWide;
+      if (!effective || effective.is_closed) return sum;
+      const [startHour, startMinute] = effective.start_time.split(':').map(Number);
+      const [endHour, endMinute] = effective.end_time.split(':').map(Number);
+      return sum + Math.max(0, endHour * 60 + endMinute - startHour * 60 - startMinute);
+    }, 0);
+    const staffOriginal = previousStaffHours.find((row) => row.dayOfWeek === weekday);
+    const replacementMinutes = 4 * 60;
+    const expectedSlots = Math.floor((
+      originalMinutes -
+      (staffOriginal && !staffOriginal.isClosed
+        ? (Number(staffOriginal.endTime.slice(0, 2)) * 60 + Number(staffOriginal.endTime.slice(3, 5))) -
+          (Number(staffOriginal.startTime.slice(0, 2)) * 60 + Number(staffOriginal.startTime.slice(3, 5)))
+        : (salonWide && !salonWide.is_closed
+          ? (Number(salonWide.end_time.slice(0, 2)) * 60 + Number(salonWide.end_time.slice(3, 5))) -
+            (Number(salonWide.start_time.slice(0, 2)) * 60 + Number(salonWide.start_time.slice(3, 5)))
+          : 0)
+      ) + replacementMinutes
+    ) / 60);
+
+    try {
+      await salonRepository.setStaffWorkingHours('sal-101', 'stf-101', [{
+        dayOfWeek: weekday,
+        startTime: '10:00',
+        endTime: '14:00',
+        isClosed: false,
+      }]);
+      const res = await fetch(
+        `${baseUrl}/api/salon/sal-101/dashboard/overview?date=${OPS_BOOKING_DATE}`,
+        { headers: authHeaders(ownerToken) }
+      );
+      expect(res.status).toBe(200);
+      const data = await res.json();
+      expect(data.metrics.maxCapacitySlots).toBe(expectedSlots);
+      expect(data.metrics.isClosedToday).toBe(expectedSlots === 0);
+    } finally {
+      await salonRepository.setStaffWorkingHours('sal-101', 'stf-101', previousStaffHours);
+    }
+  });
+
   it('overview includes upcomingAppointments beyond today', async () => {
     const res = await fetch(`${baseUrl}/api/salon/sal-101/dashboard/overview`, {
       headers: authHeaders(ownerToken),
