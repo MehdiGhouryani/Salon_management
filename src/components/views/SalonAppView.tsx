@@ -76,6 +76,15 @@ export const SalonAppView: React.FC = () => {
   // In production the authenticated membership is the sole source of tenant
   // scope. Never fall back to a sample salon selected in client-side state.
   const salonId = isDemoMode ? demoSalon?.id || '' : membershipSalonId;
+  const activeMembership = serverAuth.salonMemberships.find((membership) => membership.salonId === salonId);
+  const isPlatformAdmin = serverAuth.user?.platformRole === 'super_admin';
+  const hasSalonManagerRole = activeMembership?.role === 'owner' || activeMembership?.role === 'manager';
+  const canManageServices = !isDemoMode && (
+    isPlatformAdmin || hasSalonManagerRole || Boolean(activeMembership?.permissions?.includes('manage_services'))
+  );
+  const canManageStaff = !isDemoMode && (
+    isPlatformAdmin || hasSalonManagerRole || Boolean(activeMembership?.permissions?.includes('manage_staff'))
+  );
   const ops = useSalonOps(salonId, Boolean(salonId));
   const serverProfile = ops.profile;
   const currentSalon = useMemo<Salon>(() => {
@@ -135,6 +144,15 @@ export const SalonAppView: React.FC = () => {
       setSalonDetailed(emptySalonDetails(salonId));
     }
   }, [isDemoMode, serverProfile, ops.services, ops.staff, currentSalon, salons, salonId]);
+
+  const activeSalonServices = useMemo(
+    () => salonDetailed.services.filter((service) => service.isActive !== false),
+    [salonDetailed.services]
+  );
+  const activeSalonStaff = useMemo(
+    () => salonDetailed.staff.filter((member) => member.isActive !== false),
+    [salonDetailed.staff]
+  );
 
   const [activeTab, setActiveTab] = useState<SalonTab>('appointments');
   const [qrModalOpen, setQrModalOpen] = useState(false);
@@ -520,6 +538,12 @@ export const SalonAppView: React.FC = () => {
         <ServicesTab
           services={salonDetailed.services}
           staff={salonDetailed.staff}
+          canManageServices={canManageServices}
+          canManageStaff={canManageStaff}
+          loading={!isDemoMode && ops.loading}
+          onSaveService={ops.saveService}
+          onSaveStaff={ops.saveStaff}
+          onSaveStaffServices={ops.saveStaffServices}
         />
       )}
       {activeTab === 'showcase' && (
@@ -560,13 +584,13 @@ export const SalonAppView: React.FC = () => {
       <WalkInSheet
         isOpen={walkInOpen}
         onClose={() => setWalkInOpen(false)}
-        services={salonDetailed.services}
-        staff={salonDetailed.staff}
+        services={activeSalonServices}
+        staff={activeSalonStaff}
         onSubmit={handleCreateWalkIn}
       />
       <BookingDetailSheet
         booking={liveSelected}
-        staff={salonDetailed.staff}
+        staff={activeSalonStaff}
         onClose={() => setSelectedBooking(null)}
         onSettle={handleSettle}
         onCancel={handleCancel}
