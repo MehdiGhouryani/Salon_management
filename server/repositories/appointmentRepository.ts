@@ -268,7 +268,7 @@ export const appointmentRepository = {
          WHERE a.salon_id = $1
            AND (
              a.booking_date_greg = $2::date
-             OR (a.booking_date_greg IS NULL AND a.booking_date = $2)
+             OR (a.booking_date_greg IS NULL AND a.booking_date = $2::date::text::date::text)
            )
        ),
        upcoming_rows AS (
@@ -279,10 +279,10 @@ export const appointmentRepository = {
            AND (
              a.booking_date_greg > $2::date
              OR (a.booking_date_greg = $2::date AND a.booking_time::time >= $3::time)
-             OR (a.booking_date_greg IS NULL AND a.booking_date > $2)
+             OR (a.booking_date_greg IS NULL AND a.booking_date > $2::date::text)
              OR (
                a.booking_date_greg IS NULL
-               AND a.booking_date = $2
+               AND a.booking_date = $2::date::text
                AND a.booking_time::time >= $3::time
              )
            )
