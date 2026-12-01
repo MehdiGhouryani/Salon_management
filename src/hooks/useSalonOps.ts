@@ -143,7 +143,7 @@ export function useSalonOps(salonId: string, enabled: boolean) {
       const [profileRes, servicesRes, staffRes, hoursRes] = await Promise.all([
         api.get<{ success: boolean; salon: Record<string, any> }>(`/api/salon/${salonId}/profile`),
         api.get<{ success: boolean; services: Record<string, any>[] }>(`/api/salon/${salonId}/services?includeInactive=true`),
-        api.get<{ success: boolean; staff: Record<string, any>[] }>(`/api/salon/${salonId}/staff`),
+        api.get<{ success: boolean; staff: Record<string, any>[] }>(`/api/salon/${salonId}/staff?includeInactive=true`),
         api.get<{ success: boolean; workingHours: SalonWorkingHour[]; staffHours: Array<{ staffId: string; staffName: string; hours: SalonWorkingHour[] }>; exceptions: SalonException[] }>(
           `/api/salon/${salonId}/working-hours`
         ),
@@ -176,10 +176,12 @@ export function useSalonOps(salonId: string, enabled: boolean) {
           id: sv.id,
           name: sv.name,
           category: (sv.category || 'hair') as SalonServiceItem['category'],
-          categoryLabel: sv.categoryLabel || sv.category || '',
+          categoryLabel: sv.categoryLabel || sv.category_label || sv.category || '',
           duration: `${sv.durationMinutes ?? sv.duration_minutes ?? 60} دقیقه`,
+          durationMinutes: Number(sv.durationMinutes ?? sv.duration_minutes ?? 60),
           price: typeof sv.price === 'string' ? parseInt(sv.price, 10) : sv.price ?? 0,
           description: sv.description || '',
+          isActive: Boolean(sv.is_active ?? sv.isActive ?? true),
         }))
       );
       setStaff(
@@ -188,8 +190,11 @@ export function useSalonOps(salonId: string, enabled: boolean) {
           name: st.name,
           role: st.role || 'متخصص',
           specialty: st.specialty || '',
+          phone: st.phone || '',
           rating: typeof st.rating === 'string' ? parseFloat(st.rating) : st.rating ?? 5,
-          avatar: st.avatar_url || '',
+          avatar: st.avatar_url || st.avatarUrl || '',
+          isActive: Boolean(st.is_active ?? st.isActive ?? true),
+          assignedServiceIds: Array.isArray(st.assignedServiceIds) ? st.assignedServiceIds : [],
         }))
       );
       setWorkingHours(hoursRes.workingHours || []);
@@ -448,17 +453,33 @@ export function useSalonOps(salonId: string, enabled: boolean) {
   );
 
   const saveStaff = useCallback(
-    async (payload: Record<string, unknown>, staffId?: string): Promise<boolean> => {
+    async (
+      payload: Record<string, unknown>,
+      staffId?: string
+    ): Promise<{ ok: boolean; staffId?: string }> => {
       try {
-        if (staffId) {
-          await api.patch(`/api/salon/${salonId}/staff/${staffId}`, payload);
-        } else {
-          await api.post(`/api/salon/${salonId}/staff`, payload);
-        }
+        const response = staffId
+          ? await api.patch(`/api/salon/${salonId}/staff/${staffId}`, payload)
+          : await api.post(`/api/salon/${salonId}/staff`, payload);
+        const savedStaffId = (response as { staff?: { id?: string } } | undefined)?.staff?.id || staffId;
+        await loadCore();
+        return savedStaffId ? { ok: true, staffId: savedStaffId } : { ok: false };
+      } catch (err) {
+        setError(safeError(err, 'خطا در ذخیره پرسنل.'));
+        return { ok: false };
+      }
+    },
+    [salonId, loadCore]
+  );
+
+  const saveStaffServices = useCallback(
+    async (staffId: string, serviceIds: string[]): Promise<boolean> => {
+      try {
+        await api.put(`/api/salon/${salonId}/staff/${staffId}/services`, { serviceIds });
         await loadCore();
         return true;
       } catch (err) {
-        setError(safeError(err, 'خطا در ذخیره پرسنل.'));
+        setError(safeError(err, 'خطا در بروزرسانی خدمات متخصص.'));
         return false;
       }
     },
@@ -593,6 +614,7 @@ export function useSalonOps(salonId: string, enabled: boolean) {
     createManualBooking,
     saveService,
     saveStaff,
+    saveStaffServices,
     assignService,
     saveSalonHours,
     saveStaffHours,

@@ -6,6 +6,8 @@ export interface SalonServiceItem {
   duration: string;
   price: number;
   description: string;
+  durationMinutes?: number;
+  isActive?: boolean;
 }
 
 export interface SalonStaffItem {
@@ -15,6 +17,9 @@ export interface SalonStaffItem {
   avatar: string;
   rating: number;
   specialty: string;
+  phone?: string;
+  isActive?: boolean;
+  assignedServiceIds?: string[];
 }
 
 export interface DetailedSalonData {

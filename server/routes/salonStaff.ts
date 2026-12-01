@@ -277,3 +277,100 @@ salonStaffRouter.post(
     }
   }
 );
+
+
+/**
+ * PUT /api/salon/:salonId/staff/:staffId/services
+ * Replaces the specialist's complete service assignment set atomically.
+ * An empty serviceIds array clears all assignments.
+ */
+salonStaffRouter.put(
+  '/staff/:staffId/services',
+  requireSalonPermission('manage_staff'),
+  async (req: Request, res: Response): Promise<void> => {
+    const salonId = String(req.params.salonId);
+    const staffId = String(req.params.staffId);
+    const { serviceIds } = req.body || {};
+
+    if (!Array.isArray(serviceIds)) {
+      res.status(400).json({
+        error: 'INVALID_SERVICE_IDS',
+        message: 'فهرست خدمات باید به صورت آرایه ارسال شود.',
+      });
+      return;
+    }
+
+    const normalizedIds = serviceIds.map((value: unknown) =>
+      typeof value === 'string' ? value.trim() : ''
+    );
+    if (normalizedIds.some((id: string) => !id)) {
+      res.status(400).json({
+        error: 'INVALID_SERVICE_IDS',
+        message: 'شناسه هر خدمت باید معتبر باشد.',
+      });
+      return;
+    }
+    const uniqueIds = Array.from(new Set(normalizedIds));
+
+    try {
+      const staff = await staffRepository.findById(staffId);
+      if (!staff || staff.salon_id !== salonId) {
+        res.status(404).json({
+          error: 'STAFF_NOT_FOUND',
+          message: 'پرسنل مورد نظر در این سالن یافت نشد.',
+        });
+        return;
+      }
+
+      const servicesInSalon = await serviceRepository.findByIdsForSalon(salonId, uniqueIds);
+      if (servicesInSalon.length !== uniqueIds.length) {
+        res.status(404).json({
+          error: 'SERVICE_NOT_FOUND',
+          message: 'یک یا چند خدمت در فهرست خدمات همین سالن یافت نشد.',
+        });
+        return;
+      }
+
+      await withTransaction(async (client) => {
+        const currentAssignments = await staffRepository.getAssignedServices(staffId, client);
+        const desired = new Set(uniqueIds);
+
+        for (const assignment of currentAssignments) {
+          if (!desired.has(assignment.service_id)) {
+            await staffRepository.removeServiceAssignment(staffId, assignment.service_id, client);
+          }
+        }
+
+        for (const requestedId of uniqueIds) {
+          await staffRepository.assignService(staffId, requestedId, undefined, undefined, false, client);
+        }
+
+        await auditLogRepository.create({
+          actor: req.user?.full_name || 'مدیر سالن',
+          actorRole: req.user?.platform_role || 'salon_manager',
+          action: 'بروزرسانی فهرست خدمات متخصص',
+          target: 'Staff:' + staffId,
+          ipAddress: extractClientIp(req),
+          userAgent: String(req.headers['user-agent'] || 'Unknown'),
+          severity: 'info',
+          category: 'business',
+          details: { salonId, staffId, serviceIds: uniqueIds },
+        }, client);
+      });
+
+      const assignedServices = await staffRepository.getAssignedServices(staffId);
+      res.status(200).json({
+        success: true,
+        message: 'فهرست خدمات متخصص با موفقیت بروزرسانی شد.',
+        assignedServiceIds: assignedServices.map((assignment) => assignment.service_id),
+        assignedServices,
+      });
+    } catch (err: any) {
+      const statusCode = typeof err?.statusCode === 'number' ? err.statusCode : 500;
+      res.status(statusCode).json({
+        error: err?.code || 'STAFF_SERVICES_UPDATE_ERROR',
+        message: safeInternalErrorMessage(err),
+      });
+    }
+  }
+);

@@ -221,6 +221,40 @@ describe('Service assignments (Phase 10, integration)', () => {
     }
   });
 
+  it('replaces the full staff service assignment set and supports clearing it', async () => {
+    const { staffRepository } = await import('../../server/repositories/staffRepository.ts');
+    const before = (await staffRepository.getAssignedServices('stf-101'))
+      .map((mapping: any) => mapping.service_id)
+      .sort();
+
+    try {
+      const replace = await fetch(baseUrl + '/api/salon/sal-101/staff/stf-101/services', {
+        method: 'PUT',
+        headers: authHeaders(ownerToken),
+        body: JSON.stringify({ serviceIds: ['srv-104'] }),
+      });
+      expect(replace.status).toBe(200);
+      const replaced = await staffRepository.getAssignedServices('stf-101');
+      expect(replaced.map((mapping: any) => mapping.service_id)).toEqual(['srv-104']);
+
+      const clear = await fetch(baseUrl + '/api/salon/sal-101/staff/stf-101/services', {
+        method: 'PUT',
+        headers: authHeaders(ownerToken),
+        body: JSON.stringify({ serviceIds: [] }),
+      });
+      expect(clear.status).toBe(200);
+      expect(await staffRepository.getAssignedServices('stf-101')).toHaveLength(0);
+    } finally {
+      const current = await staffRepository.getAssignedServices('stf-101');
+      for (const assignment of current) {
+        await staffRepository.removeServiceAssignment('stf-101', assignment.service_id);
+      }
+      for (const serviceId of before) {
+        await staffRepository.assignService('stf-101', serviceId);
+      }
+    }
+  });
+
   it('rejects a mixed valid/foreign-salon service set without partial assignment', async () => {
     const { serviceRepository } = await import('../../server/repositories/serviceRepository.ts');
     const { staffRepository } = await import('../../server/repositories/staffRepository.ts');

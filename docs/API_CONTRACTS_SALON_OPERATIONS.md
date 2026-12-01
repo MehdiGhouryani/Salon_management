@@ -43,7 +43,8 @@ Business status changes (`active/suspended/...`) are super-admin only
 | GET | `/staff` | membership | staff roster |
 | POST | `/staff` | `manage_staff` | name/phone/role/specialty/avatarUrl/rating/isActive |
 | PATCH | `/staff/:staffId` | `manage_staff` | partial update incl. `isActive:false` (deactivation) |
-| POST | `/staff/:staffId/services` | `manage_staff` | assign service (+custom price/duration) |
+| POST | `/staff/:staffId/services` | `manage_staff` | add service assignment (+custom price/duration) |
+| PUT | `/staff/:staffId/services` | `manage_staff` | replace complete assignment set; an empty `serviceIds` array clears assignments |
 | DELETE | `/staff/:staffId/services/:serviceId` | `manage_staff` | unassign — `404 ASSIGNMENT_NOT_FOUND` if absent |
 
 ## 4. Schedule
