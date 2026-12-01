@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAdmin } from '../../context/AdminContext';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
-import { CustomerBooking } from '../../types/admin';
+import { CustomerBooking, Salon } from '../../types/admin';
 import {
   getSalonBySlug,
   luxuryBannerPresets,
@@ -23,11 +23,30 @@ import { useSalonOps } from '../../hooks/useSalonOps';
 import { api, ApiError } from '../../api/client';
 
 /**
- * The salon manager's app (Phase 12): every operational surface is served by
- * the real, tenant-scoped /api/salon/* endpoints through useSalonOps.
- * Toasts fire only after the server confirms; failures stay visible.
- * Demo mode keeps the previous local-preview behavior, clearly labeled.
+ * The salon manager's app: live salon identity and operations are read from
+ * the authenticated tenant-scoped API. Demo mode keeps local sample data.
  */
+function emptySalonDetails(salonId: string): DetailedSalonData {
+  return {
+    id: salonId,
+    slug: '',
+    name: 'در حال دریافت اطلاعات سالن',
+    tagline: '',
+    rating: 0,
+    reviewsCount: 0,
+    bannerImage: '',
+    galleryImages: [],
+    workingHours: '',
+    address: '',
+    city: '',
+    phone: '',
+    features: [],
+    services: [],
+    staff: [],
+    reviews: [],
+  };
+}
+
 export const SalonAppView: React.FC = () => {
   const {
     isDemoMode,
@@ -53,24 +72,47 @@ export const SalonAppView: React.FC = () => {
     membership.salonId === membershipSalonId && (membership.role === 'owner' || membership.role === 'manager')
   );
   const viewingSalon = salons.find((s) => s.slug === currentSalonSlug);
-  const salonId = isDemoMode ? viewingSalon?.id || salons[0]?.id || '' : membershipSalonId || viewingSalon?.id || '';
-  const currentSalon = useMemo(
-    () => salons.find((s) => s.id === salonId) || salons.find((s) => s.slug === currentSalonSlug) || salons[0],
-    [salons, salonId, currentSalonSlug]
-  );
-
-  const ops = useSalonOps(salonId, true);
-  const tehranTodayIso = () =>
-    new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran' }).format(new Date());
+  const demoSalon = salons.find((s) => s.id === viewingSalon?.id) || salons[0];
+  // In production the authenticated membership is the sole source of tenant
+  // scope. Never fall back to a sample salon selected in client-side state.
+  const salonId = isDemoMode ? demoSalon?.id || '' : membershipSalonId;
+  const ops = useSalonOps(salonId, Boolean(salonId));
   const serverProfile = ops.profile;
+  const currentSalon = useMemo<Salon>(() => {
+    if (isDemoMode && demoSalon) return demoSalon;
+    return {
+      id: serverProfile?.id || salonId,
+      slug: serverProfile?.slug || '',
+      name: serverProfile?.name || 'در حال دریافت اطلاعات سالن',
+      category: '',
+      ownerName: serverAuth.user?.fullName || '',
+      phone: serverProfile?.phone || '',
+      email: serverProfile?.email || '',
+      province: serverProfile?.province || '',
+      city: serverProfile?.city || '',
+      address: serverProfile?.address || '',
+      status: (serverProfile?.status || 'pending') as Salon['status'],
+      plan: (serverProfile?.plan || 'bronze') as Salon['plan'],
+      planExpiry: serverProfile?.planExpiry || '',
+      monthlyRevenue: 0,
+      totalAppointments: 0,
+      activeStaffCount: ops.staff.length,
+      verifiedBadge: Boolean(serverProfile?.verifiedBadge),
+      registeredAt: '',
+      servicesCount: ops.services.length,
+    };
+  }, [isDemoMode, demoSalon, serverProfile, salonId, serverAuth.user?.fullName, ops.staff.length, ops.services.length]);
 
   const [salonDetailed, setSalonDetailed] = useState<DetailedSalonData>(() =>
-    getSalonBySlug(currentSalon.slug || 'gisara', salons)
+    isDemoMode ? getSalonBySlug(currentSalon.slug || '', salons) : emptySalonDetails(salonId)
   );
   useEffect(() => {
     if (serverProfile) {
-      // Server truth overlays the static catalog shape (v11 UI intact).
-      const base = getSalonBySlug(serverProfile.slug || currentSalon.slug || 'gisara', salons);
+      // Demo keeps its sample presentation; production never borrows another
+      // salon's mock name, address, banner, or catalogue.
+      const base = isDemoMode
+        ? getSalonBySlug(serverProfile.slug || currentSalon.slug || '', salons)
+        : emptySalonDetails(serverProfile.id);
       setSalonDetailed({
         ...base,
         id: serverProfile.id,
@@ -87,10 +129,12 @@ export const SalonAppView: React.FC = () => {
         services: ops.services,
         staff: ops.staff.map((st) => ({ ...st, avatar: (st as any).avatar || '' })),
       });
+    } else if (isDemoMode) {
+      setSalonDetailed(getSalonBySlug(currentSalon.slug || '', salons));
     } else {
-      setSalonDetailed(getSalonBySlug(currentSalon.slug || 'gisara', salons));
+      setSalonDetailed(emptySalonDetails(salonId));
     }
-  }, [serverProfile, ops.services, ops.staff, currentSalon, salons]);
+  }, [isDemoMode, serverProfile, ops.services, ops.staff, currentSalon, salons, salonId]);
 
   const [activeTab, setActiveTab] = useState<SalonTab>('appointments');
   const [qrModalOpen, setQrModalOpen] = useState(false);
@@ -122,8 +166,12 @@ export const SalonAppView: React.FC = () => {
     : null;
 
   const handleCopySalonUrl = () => {
-    const url = `https://nobatara.ir/${currentSalon.slug || 'gisara'}`;
-    navigator.clipboard?.writeText(url);
+    if (!currentSalon.slug) {
+      addToast({ type: 'warning', title: 'لینک سالن هنوز آماده نیست', message: 'ابتدا اطلاعات سالن از سرور دریافت شود.' });
+      return;
+    }
+    const url = `https://nobatara.ir/${currentSalon.slug}`;
+    void navigator.clipboard?.writeText(url);
     setCopiedLink(true);
     addToast({ type: 'success', title: 'لینک صفحه سالن کپی شد', message: url });
     setTimeout(() => setCopiedLink(false), 2500);
@@ -152,7 +200,7 @@ export const SalonAppView: React.FC = () => {
     applyShowcase({ bannerImage: url.trim() }, 'تصویر اختصاصی بنر سالن ذخیره شد');
   };
 
-  const handleSaveShowcase = (v: { tagline: string; workingHours: string; address: string }) => {
+  const handleSaveShowcase = (v: { tagline: string; address: string }) => {
     applyShowcase(
       { tagline: v.tagline, address: v.address },
       'مشخصات ویترین سالن ذخیره شد',
@@ -211,19 +259,43 @@ export const SalonAppView: React.FC = () => {
     return true;
   };
 
-  // Reschedule through the engine (rules + advisory lock + overlap in-transaction)
+  // Keep the existing appointment date unless the UI explicitly adds date editing.
+  // Schedule changes and notes are persisted together; note-only edits use their
+  // own endpoint so they do not get blocked by past-slot schedule validation.
   const handleSaveBooking = async (b: CustomerBooking, changes: BookingChanges): Promise<boolean> => {
     if (!isDemoMode) {
       const staffId = changes.staffName
         ? ops.staff.find((st) => st.name === changes.staffName)?.id
         : undefined;
-      const ok = await ops.rescheduleAppointment(b.id, tehranTodayIso(), changes.time, staffId);
-      if (!ok) {
-        addToast({ type: 'error', title: 'جابجایی نوبت ناموفق بود', message: ops.error });
-        return false;
+      const scheduleChanged = changes.time !== b.time || changes.staffName !== b.staffName;
+      const notesChanged = changes.notes !== (b.notes || '');
+
+      if (scheduleChanged) {
+        const ok = await ops.rescheduleAppointment(
+          b.id,
+          b.date,
+          changes.time,
+          staffId,
+          notesChanged ? changes.notes : undefined
+        );
+        if (!ok) {
+          addToast({ type: 'error', title: 'جابجایی نوبت ناموفق بود', message: ops.error });
+          return false;
+        }
+      } else if (notesChanged) {
+        const ok = await ops.updateAppointmentNotes(b.id, changes.notes);
+        if (!ok) {
+          addToast({ type: 'error', title: 'ذخیره یادداشت ناموفق بود', message: ops.error });
+          return false;
+        }
       }
+
       setSelectedBooking({ ...b, ...changes });
-      addToast({ type: 'success', title: 'نوبت جابجا شد', message: `ساعت جدید: ${changes.time}` });
+      addToast({
+        type: 'success',
+        title: scheduleChanged ? 'تغییرات نوبت ذخیره شد' : 'یادداشت نوبت ذخیره شد',
+        message: scheduleChanged ? `زمان نوبت: ${changes.time}` : undefined,
+      });
       return true;
     }
     updateCustomerBooking(b.id, changes);
@@ -282,6 +354,16 @@ export const SalonAppView: React.FC = () => {
       apply(next);
       addToast({ type: 'info', title: `[شبیه‌سازی دمو] ${label} ${next ? 'فعال' : 'غیرفعال'} شد` });
     };
+
+  const handleSaveWorkingHours = async (hours: Array<{ dayOfWeek: number; startTime: string; endTime: string; isClosed: boolean }>) => {
+    const saved = await ops.saveSalonHours(hours);
+    if (saved) {
+      addToast({ type: 'success', title: 'ساعات کاری سالن ذخیره شد' });
+    } else {
+      addToast({ type: 'error', title: 'ذخیره ساعات کاری ناموفق بود', message: ops.error });
+    }
+    return saved;
+  };
 
   const loadBillingAvailability = useCallback(async () => {
     if (isDemoMode || !salonId) return;
@@ -470,6 +552,8 @@ export const SalonAppView: React.FC = () => {
           currentSlug={currentSalon.slug || ''}
           onChangeSalon={setCurrentSalonSlug}
           onOpenSuperAdmin={() => setPersona('super_admin')}
+          workingHours={ops.workingHours}
+          onSaveWorkingHours={handleSaveWorkingHours}
         />
       )}
 
@@ -488,6 +572,7 @@ export const SalonAppView: React.FC = () => {
         onCancel={handleCancel}
         onSave={handleSaveBooking}
         onSms={handleSms}
+        smsEnabled={isDemoMode}
       />
       <SubscriptionSheet
         isOpen={subModalOpen}

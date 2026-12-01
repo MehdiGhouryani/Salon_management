@@ -49,6 +49,8 @@ export const WalkInSheet: React.FC<WalkInSheetProps> = ({
   );
   const [price, setPrice] = useState('');
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
   useEffect(() => {
     if (!isOpen) return;
@@ -60,6 +62,8 @@ export const WalkInSheet: React.FC<WalkInSheetProps> = ({
     setBookingDate(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran' }).format(new Date()));
     setPrice(services[0] ? String(services[0].price) : '');
     setSubmitted(false);
+    setSubmitting(false);
+    setSubmitError('');
   }, [isOpen, services, staff]);
 
   const nameError = submitted && !name.trim() ? 'نام مشتری را وارد کنید.' : undefined;
@@ -69,24 +73,37 @@ export const WalkInSheet: React.FC<WalkInSheetProps> = ({
       : submitted && !isValidMobile(phone)
         ? 'شماره باید با ۰۹ شروع شود و ۱۱ رقم باشد.'
         : undefined;
+  const selectionError = submitted && (!serviceId || !staffName)
+    ? 'انتخاب خدمت و متخصص الزامی است.'
+    : undefined;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setSubmitted(true);
-    if (!name.trim() || !isValidMobile(phone)) return;
+    setSubmitError('');
+    if (!name.trim() || !isValidMobile(phone) || !serviceId || !staffName) return;
+
     const service = services.find((s) => s.id === serviceId);
-    const ok = onSubmit({
-      clientName: name.trim(),
-      clientPhone: phone.trim(),
-      serviceName: service?.name ?? '',
-      serviceId: service?.id ?? '',
-      staffName,
-      staffId: staff.find((st) => st.name === staffName)?.id ?? staff[0]?.id ?? '',
-      time: toLatinDigits(time),
-      bookingDate,
-      price: Math.max(0, parseInt(price, 10) || 0),
-    });
-    if (ok) onClose();
+    setSubmitting(true);
+    try {
+      const ok = await onSubmit({
+        clientName: name.trim(),
+        clientPhone: phone.trim(),
+        serviceName: service?.name ?? '',
+        serviceId: service?.id ?? '',
+        staffName,
+        staffId: staff.find((st) => st.name === staffName)?.id ?? '',
+        time: toLatinDigits(time),
+        bookingDate,
+        price: Math.max(0, parseInt(price, 10) || 0),
+      });
+      if (ok) onClose();
+    } catch {
+      setSubmitError('ثبت نوبت با خطا مواجه شد. اطلاعات را بررسی و دوباره تلاش کنید.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -96,12 +113,14 @@ export const WalkInSheet: React.FC<WalkInSheetProps> = ({
       title="ثبت نوبت حضوری"
       description="برای مشتری‌ای که همین حالا در سالن است."
       footer={
-        <Button type="submit" form="walk-in-form" size="lg" className="w-full">
+        <Button type="submit" form="walk-in-form" size="lg" className="w-full" isLoading={submitting}>
           ثبت نوبت
         </Button>
       }
     >
       <form id="walk-in-form" onSubmit={handleSubmit} noValidate className="space-y-4">
+        {submitError && <p role="alert" className="rounded-xl border border-[var(--status-error-border)] bg-[var(--status-error-bg)] px-3 py-2 text-sm text-[var(--status-error)]">{submitError}</p>}
+        {selectionError && <p role="alert" className="text-xs text-[var(--status-error)]">{selectionError}</p>}
         <div className="grid sm:grid-cols-2 gap-4">
           <Input
             label="نام مشتری"

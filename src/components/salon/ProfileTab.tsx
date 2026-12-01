@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Avatar } from '../ui/Avatar';
 import { Button } from '../ui/Button';
 import { Select } from '../ui/Select';
@@ -6,6 +6,29 @@ import { Switch } from '../ui/Switch';
 import { PageTitle } from './PageTitle';
 import { SettingsSection } from './SettingsSection';
 import { PLANS, PlanId } from './plans';
+import type { SalonWorkingHour } from '../../hooks/useSalonOps';
+
+interface WorkingHourDraft {
+  dayOfWeek: number;
+  startTime: string;
+  endTime: string;
+  isClosed: boolean;
+}
+
+const DAY_LABELS = ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه'];
+
+function createWorkingHourDraft(hours: SalonWorkingHour[]): WorkingHourDraft[] {
+  const byDay = new Map(hours.filter((hour) => hour.staff_id === null).map((hour) => [hour.day_of_week, hour]));
+  return DAY_LABELS.map((_, dayOfWeek) => {
+    const current = byDay.get(dayOfWeek);
+    return {
+      dayOfWeek,
+      startTime: current?.start_time?.slice(0, 5) || '09:00',
+      endTime: current?.end_time?.slice(0, 5) || '20:00',
+      isClosed: current ? current.is_closed : true,
+    };
+  });
+}
 
 interface ProfileSalon {
   name: string;
@@ -30,6 +53,8 @@ interface ProfileTabProps {
   currentSlug: string;
   onChangeSalon: (slug: string) => void;
   onOpenSuperAdmin: () => void;
+  workingHours: SalonWorkingHour[];
+  onSaveWorkingHours: (hours: WorkingHourDraft[]) => Promise<boolean>;
 }
 
 const SettingRow: React.FC<{
@@ -60,8 +85,35 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   currentSlug,
   onChangeSalon,
   onOpenSuperAdmin,
+  workingHours,
+  onSaveWorkingHours,
 }) => {
   const plan = salon.plan ? PLANS[salon.plan as PlanId] : undefined;
+  const [hoursDraft, setHoursDraft] = useState<WorkingHourDraft[]>(() => createWorkingHourDraft(workingHours));
+  const [hoursSaving, setHoursSaving] = useState(false);
+  const [hoursError, setHoursError] = useState('');
+
+  useEffect(() => {
+    setHoursDraft(createWorkingHourDraft(workingHours));
+  }, [workingHours]);
+
+  const updateDay = (dayOfWeek: number, patch: Partial<WorkingHourDraft>) => {
+    setHoursDraft((current) => current.map((day) => day.dayOfWeek === dayOfWeek ? { ...day, ...patch } : day));
+  };
+
+  const handleSaveWorkingHours = async () => {
+    if (hoursSaving) return;
+    setHoursSaving(true);
+    setHoursError('');
+    try {
+      const saved = await onSaveWorkingHours(hoursDraft);
+      if (!saved) setHoursError('ذخیره ساعات کاری انجام نشد. دوباره تلاش کنید.');
+    } catch {
+      setHoursError('ذخیره ساعات کاری انجام نشد. دوباره تلاش کنید.');
+    } finally {
+      setHoursSaving(false);
+    }
+  };
   return (
     <div>
       <PageTitle title="پروفایل" />
@@ -106,6 +158,50 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
             </Button>
           </div>
         </SettingsSection>
+
+        {!isDemoMode && (
+          <SettingsSection title="ساعات کاری سالن" description="برنامه هفتگی سالن برای محاسبه زمان‌های قابل رزرو استفاده می‌شود.">
+            <div className="space-y-3">
+              {hoursDraft.map((day) => (
+                <div key={day.dayOfWeek} className="grid grid-cols-1 sm:grid-cols-[minmax(8rem,1fr)_1fr_1fr] items-center gap-3 rounded-xl border border-[var(--border-subtle)] p-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-sm font-medium text-[var(--text-primary)]">{DAY_LABELS[day.dayOfWeek]}</span>
+                    <Switch
+                      label={`باز بودن ${DAY_LABELS[day.dayOfWeek]}`}
+                      checked={!day.isClosed}
+                      disabled={hoursSaving}
+                      onChange={(open) => updateDay(day.dayOfWeek, { isClosed: !open })}
+                    />
+                  </div>
+                  <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+                    از
+                    <input
+                      type="time"
+                      value={day.startTime}
+                      disabled={day.isClosed || hoursSaving}
+                      onChange={(event) => updateDay(day.dayOfWeek, { startTime: event.target.value })}
+                      className="min-w-0 flex-1 h-10 rounded-lg border border-[var(--border-default)] bg-[var(--bg-canvas)] px-2 text-sm text-[var(--text-primary)] disabled:opacity-50"
+                    />
+                  </label>
+                  <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+                    تا
+                    <input
+                      type="time"
+                      value={day.endTime}
+                      disabled={day.isClosed || hoursSaving}
+                      onChange={(event) => updateDay(day.dayOfWeek, { endTime: event.target.value })}
+                      className="min-w-0 flex-1 h-10 rounded-lg border border-[var(--border-default)] bg-[var(--bg-canvas)] px-2 text-sm text-[var(--text-primary)] disabled:opacity-50"
+                    />
+                  </label>
+                </div>
+              ))}
+              {hoursError && <p role="alert" className="text-xs text-[var(--status-error)]">{hoursError}</p>}
+              <Button size="md" onClick={handleSaveWorkingHours} isLoading={hoursSaving}>
+                ذخیره ساعات کاری
+              </Button>
+            </div>
+          </SettingsSection>
+        )}
 
         <SettingsSection title="نوبت‌دهی">
           <SettingRow

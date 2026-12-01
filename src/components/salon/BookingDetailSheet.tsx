@@ -24,6 +24,7 @@ interface BookingDetailSheetProps {
   onCancel: (b: CustomerBooking) => void | Promise<void>;
   onSave: (b: CustomerBooking, changes: BookingChanges) => boolean | Promise<boolean>;
   onSms: (b: CustomerBooking) => void;
+  smsEnabled?: boolean;
 }
 
 const STATUS = {
@@ -47,11 +48,13 @@ export const BookingDetailSheet: React.FC<BookingDetailSheetProps> = ({
   onCancel,
   onSave,
   onSms,
+  smsEnabled = true,
 }) => {
   const [time, setTime] = useState('');
   const [staffName, setStaffName] = useState('');
   const [notes, setNotes] = useState('');
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!booking) return;
@@ -70,6 +73,16 @@ export const BookingDetailSheet: React.FC<BookingDetailSheetProps> = ({
   const staffOptions = staff.some((s) => s.name === staffName)
     ? staff.map((s) => ({ value: s.name, label: s.name }))
     : [{ value: staffName, label: staffName }, ...staff.map((s) => ({ value: s.name, label: s.name }))];
+
+  const handleSave = async () => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      await onSave(booking, { time, staffName, notes });
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <Sheet
@@ -129,9 +142,11 @@ export const BookingDetailSheet: React.FC<BookingDetailSheetProps> = ({
         <button
           type="button"
           onClick={() => onSms(booking)}
-          className="inline-flex items-center justify-center gap-2 h-10 rounded-xl border border-[var(--border-strong)] text-sm text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] transition-colors cursor-pointer"
+          disabled={!smsEnabled}
+          title={!smsEnabled ? 'ارسال پیامک مستقیم هنوز به سرویس پیامک متصل نیست.' : undefined}
+          className="inline-flex items-center justify-center gap-2 h-10 rounded-xl border border-[var(--border-strong)] text-sm text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
         >
-          <MessageSquare className="w-4 h-4" /> پیامک
+          <MessageSquare className="w-4 h-4" /> {smsEnabled ? 'پیامک' : 'پیامک غیرفعال'}
         </button>
       </div>
 
@@ -190,7 +205,9 @@ export const BookingDetailSheet: React.FC<BookingDetailSheetProps> = ({
             <Button
               variant="secondary"
               size="md"
-              onClick={() => onSave(booking, { time, staffName, notes })}
+              onClick={handleSave}
+              isLoading={saving}
+              disabled={saving}
             >
               ذخیره تغییرات
             </Button>

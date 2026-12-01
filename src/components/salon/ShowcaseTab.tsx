@@ -21,7 +21,7 @@ interface ShowcaseTabProps {
   onOpenQr: () => void;
   onSelectBanner: (url: string) => void;
   onSaveCustomBanner: (url: string) => void;
-  onSaveDetails: (v: { tagline: string; workingHours: string; address: string }) => void;
+  onSaveDetails: (v: { tagline: string; address: string }) => void;
 }
 
 export const ShowcaseTab: React.FC<ShowcaseTabProps> = ({
@@ -35,18 +35,15 @@ export const ShowcaseTab: React.FC<ShowcaseTabProps> = ({
   onSaveDetails,
 }) => {
   const [tagline, setTagline] = useState(salon.tagline);
-  const [hours, setHours] = useState(salon.workingHours);
   const [address, setAddress] = useState(salon.address);
   const [customUrl, setCustomUrl] = useState('');
 
   useEffect(() => {
     setTagline(salon.tagline);
-    setHours(salon.workingHours);
     setAddress(salon.address);
-  }, [salon.id, salon.tagline, salon.workingHours, salon.address]);
+  }, [salon.id, salon.tagline, salon.address]);
 
-  const dirty =
-    tagline !== salon.tagline || hours !== salon.workingHours || address !== salon.address;
+  const dirty = tagline !== salon.tagline || address !== salon.address;
 
   return (
     <div>
@@ -146,11 +143,10 @@ export const ShowcaseTab: React.FC<ShowcaseTabProps> = ({
             className="space-y-4"
             onSubmit={(e) => {
               e.preventDefault();
-              onSaveDetails({ tagline, workingHours: hours, address });
+              onSaveDetails({ tagline, address });
             }}
           >
             <Input label="شعار سالن" value={tagline} onChange={(e) => setTagline(e.target.value)} />
-            <Input label="ساعات کاری" value={hours} onChange={(e) => setHours(e.target.value)} />
             <Input label="آدرس" value={address} onChange={(e) => setAddress(e.target.value)} />
             <Button type="submit" size="md" disabled={!dirty}>
               ذخیره تغییرات
