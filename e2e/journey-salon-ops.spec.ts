@@ -69,7 +69,7 @@ test('salon member logs in, reads real dashboard, books walk-in, settles it', as
       console.log('LOGIN VERIFY:', r.status());
     }
   });
-  await page.getByRole('button', { name: 'نوبت حضوری' }).click();
+  await page.getByRole('button', { name: 'نوبت حضوری', exact: true }).click();
   const nameInput = page.getByLabel('نام مشتری');
   await expect(nameInput).toBeVisible({ timeout: 10000 });
   await nameInput.fill('مشتری حضوری تست');
