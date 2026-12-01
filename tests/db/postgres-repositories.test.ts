@@ -143,7 +143,7 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL repositories — migrations & per
     expect(after.summary.byStatus.noShow - before.summary.byStatus.noShow).toBe(1);
     expect(after.summary.bookingValueThisMonth - before.summary.bookingValueThisMonth).toBe(330000);
     expect(after.summary.collectedRevenueThisMonth - before.summary.collectedRevenueThisMonth).toBe(220000);
-    const point = after.series.find((item) => item.date === today);
+    const point = (after.series as Array<{ date: string; totalAppointments: number; appointments: number; cancelled: number; noShow: number; bookingValue: number; collectedRevenue: number }>).find((item) => item.date === today);
     expect(point?.totalAppointments).toBe(4);
     expect(point?.appointments).toBe(2);
     expect(point?.cancelled).toBe(1);
