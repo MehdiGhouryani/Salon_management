@@ -1,6 +1,6 @@
 # NobatAra — File Inventory & Component Directory
 
-**Audit Date:** 2026-11-30  
+**Audit Date:** 2026-12-03  
 **Status:** Current source map; historical roadmap notes are marked as history  
 
 ## 1. Project Root & Configuration Files
@@ -28,6 +28,7 @@
 | `src/index.css` | Tailwind v4 import, custom theme variables, scrollbar styling | Centralized design tokens |
 | `src/utils/formatters.ts` | Persian numbers, currency, date, and masking utilities | Retain & expand for ISO-8601 to Jalali conversion |
 | `src/utils/salonUrl.ts` | Canonical `/salon/:slug` URL/path builder used by share links, SEO and QR | Keep one source of truth for public salon URLs |
+| `src/utils/clipboard.ts` | Shared clipboard helper; reports success only after browser confirmation | Reuse for user-facing copy actions and cover success/denial in unit tests |
 
 ---
 
@@ -46,7 +47,7 @@
 | :--- | :--- | :--- |
 | `src/components/customer/SalonWebsiteView.tsx` | Public salon landing page, category chips, service search | Server-backed public salon directory and storefront data |
 | `src/components/customer/BookingModal.tsx` | 3-step booking flow (Service -> Time -> OTP -> Done) | Real availability, booking-verification OTP/grant and POST /api/public/bookings |
-| `src/components/customer/BookingReceiptModal.tsx` | Digital booking receipt & QR modal | Connect to verified booking confirmation |
+| `src/components/customer/BookingReceiptModal.tsx` | Digital booking receipt and tracking-code copy | Tracking-code copy reports success only after Clipboard API confirmation; shows manual-copy guidance on denial |
 | `src/components/customer/CustomerSiteDrawer.tsx` | Mobile side drawer for salon info and active booking lookup | Retain responsive drawer behavior |
 | `src/components/customer/MyBookingsDrawer.tsx` | Client active/past booking history drawer | Reads authenticated customer booking history from the public booking API |
 | `src/components/common/SalonQrModal.tsx` | Real QR image encoding the canonical public salon URL, plus copy/share/download actions | External QRServer image endpoint; consider self-hosting for independence |
@@ -57,7 +58,7 @@
 
 | File | Purpose | Roadmap Role |
 | :--- | :--- | :--- |
-| `src/components/views/SalonAppView.tsx` | Salon operations shell, daily queue, bottom sheets, showcase editing and plan upgrade | Salon identity and durable preferences use tenant-scoped APIs; public-booking policy is enforced server-side |
+| `src/components/views/SalonAppView.tsx` | Salon operations shell, daily queue, bottom sheets, showcase editing and plan upgrade | Salon identity/preferences use tenant-scoped APIs; public-booking policy is server-enforced; salon-link copy uses confirmed clipboard writes |
 
 ---
 
@@ -108,7 +109,7 @@ The former ConfirmModal, Card and ErrorState primitives and unused barrel files 
 
 | File | Purpose | Roadmap Role |
 | :--- | :--- | :--- |
-| `src/components/common/Header.tsx` | Admin header with breadcrumbs, command palette trigger, notifications, and theme toggle | Retain |
+| `src/components/common/Header.tsx` | Context header, command search, notifications and actions | Production notification dropdown does not surface Demo fixtures; live notification aggregation remains unconnected |
 | `src/components/common/Sidebar.tsx` | Admin sidebar with badge counters and collapsible state | Retain |
 | `src/components/common/CommandPalette.tsx` | Global command search (`Ctrl+K`) | Retain |
 | `src/components/common/ShortcutsModal.tsx` | Keyboard shortcut help modal | Retain |
