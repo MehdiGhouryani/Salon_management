@@ -342,7 +342,31 @@ export const SalonAppView: React.FC = () => {
     return true;
   };
 
+  const handleApprove = async (b: CustomerBooking) => {
+    if (isDemoMode) {
+      updateCustomerBooking(b.id, { status: 'confirmed' });
+      setSelectedBooking(null);
+      addToast({ type: 'info', title: '[شبیه‌سازی دمو] نوبت تأیید شد', message: b.clientName });
+      return;
+    }
+
+    const ok = await ops.updateAppointmentStatus(b.id, 'confirmed', 'تأیید نوبت توسط مدیر سالن');
+    if (ok) {
+      addToast({ type: 'success', title: 'نوبت تأیید شد', message: b.clientName });
+      setSelectedBooking(null);
+    } else {
+      addToast({ type: 'error', title: 'تأیید نوبت ناموفق بود', message: ops.error });
+    }
+  };
+
   const handleSettle = async (b: CustomerBooking) => {
+    if (isDemoMode) {
+      updateCustomerBooking(b.id, { status: 'completed' });
+      setSelectedBooking(null);
+      addToast({ type: 'info', title: '[شبیه‌سازی دمو] نوبت تکمیل و تسویه شد', message: b.clientName });
+      return;
+    }
+
     const ok = await ops.updateAppointmentStatus(b.id, 'completed', 'تسویه حضوری توسط پرسنل');
     if (ok) {
       addToast({ type: 'success', title: 'نوبت تکمیل و تسویه شد', message: b.clientName });
@@ -353,6 +377,13 @@ export const SalonAppView: React.FC = () => {
   };
 
   const handleCancel = async (b: CustomerBooking) => {
+    if (isDemoMode) {
+      updateCustomerBooking(b.id, { status: 'cancelled' });
+      setSelectedBooking(null);
+      addToast({ type: 'info', title: '[شبیه‌سازی دمو] نوبت لغو شد', message: b.clientName });
+      return;
+    }
+
     const ok = await ops.updateAppointmentStatus(b.id, 'cancelled', 'لغو توسط پرسنل سالن');
     if (ok) {
       addToast({ type: 'success', title: 'نوبت لغو شد', message: b.clientName });
@@ -621,6 +652,7 @@ export const SalonAppView: React.FC = () => {
         booking={liveSelected}
         staff={activeSalonStaff}
         onClose={() => setSelectedBooking(null)}
+        onApprove={handleApprove}
         onSettle={handleSettle}
         onCancel={handleCancel}
         onSave={handleSaveBooking}
