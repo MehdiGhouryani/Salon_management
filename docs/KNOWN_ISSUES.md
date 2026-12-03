@@ -95,8 +95,8 @@ and operator prerequisites are listed in the final section.
 ## Current implementation updates (verified 2026-12-03)
 
 The following updates are now on `main`. The implementation checkpoint
-[CI Run 47093663587](https://github.com/MehdiGhouryani/Salon_management/actions/runs/47093663587)
-passed all five jobs on commit `4e2c5b0`; a direct-share-link E2E regression has since been added on the current main tip and is under a fresh CI run:
+[CI Run 47093947513](https://github.com/MehdiGhouryani/Salon_management/actions/runs/47093947513)
+passed all five jobs on commit `0cb03cd`, including the direct-share-link browser regression:
 
 - Salon dashboard metrics are mapped from the server's nested `metrics` object; the daily list consumes the complete target-day set and the bounded next-10 queue. Collected and pending collection revenue are displayed separately.
 - Appointment search by client name, phone or tracking code is applied in the repository before `LIMIT/OFFSET`; the count query uses the same filters.
@@ -104,7 +104,7 @@ passed all five jobs on commit `4e2c5b0`; a direct-share-link E2E regression has
 - Daily theoretical capacity uses each active specialist's effective schedule (staff-specific hours override salon-wide hours); the 60-minute slot estimate is calculated per specialist, with no fallback capacity when the active roster is empty.
 - Salon online-booking and SMS-notification preferences persist in PostgreSQL (migration 015); disabling online booking is enforced by the availability and public-booking APIs, not only by hiding website buttons.
 - Salon share links, SEO canonical links and QR use one `/salon/:slug` route. The former fake QR-like graphic was replaced with a QR image encoding the actual public URL; QR image generation currently depends on QRServer and an internet connection.
-- Latest fully verified code checkpoint: all five CI jobs passed, including 40 real-PostgreSQL tests. A direct `/salon/kazhal` browser regression was added after that checkpoint and is being re-verified.
+- Latest verified code checkpoint: all five CI jobs passed, including 40 real-PostgreSQL tests and 19 browser E2E tests; the suite includes a direct `/salon/kazhal` regression.
 
 ## Current open items (reviewed 2026-12-01)
 
