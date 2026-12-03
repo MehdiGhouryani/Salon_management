@@ -542,8 +542,7 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL booking rules & rollback (Phase 0
     });
     await db.staffRepository.assignService(targetStaffId, db.fixtures.serviceId, 910000, 85, false);
 
-    try {
-      const moved = await db.bookingService.rescheduleAppointment({
+    const moved = await db.bookingService.rescheduleAppointment({
         salonId: db.fixtures.salonId,
         appointmentId: created.appointment.id,
         newDate: bookingDate,
@@ -551,11 +550,10 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL booking rules & rollback (Phase 0
         newStaffId: targetStaffId,
         actorName: 'مدیر تست',
       });
-      expect(moved.staff_id).toBe(targetStaffId);
-      expect(Number(moved.price)).toBe(910000);
-      expect(moved.end_time).toBe('13:25');
-      // The shared test cleanup removes the moved appointment before the target staff row.
-    }
+    expect(moved.staff_id).toBe(targetStaffId);
+    expect(Number(moved.price)).toBe(910000);
+    expect(moved.end_time).toBe('13:25');
+    // The shared test cleanup removes the moved appointment before the target staff row.
   });
 
   it('concurrent reschedules to the same slot: exactly one wins (advisory lock in tx)', async () => {
