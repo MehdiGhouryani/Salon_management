@@ -157,7 +157,7 @@ export const Header: React.FC = React.memo(() => {
                         setActiveTab('businesses');
                         setNotificationsOpen(false);
                       }}
-                      className="flex items-start gap-2.5 p-2.5 rounded-xl bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] hover:opacity-90 cursor-pointer transition-colors"
+                      className="w-full flex items-start gap-2.5 text-right p-2.5 rounded-xl bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] hover:opacity-90 cursor-pointer transition-colors"
                     >
                       <AlertTriangle className="w-4 h-4 text-[var(--status-warning)] shrink-0 mt-0.5" />
                       <div>
@@ -177,7 +177,7 @@ export const Header: React.FC = React.memo(() => {
                         setActiveTab('messages');
                         setNotificationsOpen(false);
                       }}
-                      className="flex items-start gap-2.5 p-2.5 rounded-xl bg-[var(--status-error-bg)] border border-[var(--status-error-border)] hover:opacity-90 cursor-pointer transition-colors"
+                      className="w-full flex items-start gap-2.5 text-right p-2.5 rounded-xl bg-[var(--status-error-bg)] border border-[var(--status-error-border)] hover:opacity-90 cursor-pointer transition-colors"
                     >
                       <RotateCcw className="w-4 h-4 text-[var(--status-error)] shrink-0 mt-0.5" />
                       <div>
@@ -197,7 +197,7 @@ export const Header: React.FC = React.memo(() => {
                         setActiveTab('support');
                         setNotificationsOpen(false);
                       }}
-                      className="flex items-start gap-2.5 p-2.5 rounded-xl bg-[var(--status-info-bg)] border border-[var(--status-info-border)] hover:opacity-90 cursor-pointer transition-colors"
+                      className="w-full flex items-start gap-2.5 text-right p-2.5 rounded-xl bg-[var(--status-info-bg)] border border-[var(--status-info-border)] hover:opacity-90 cursor-pointer transition-colors"
                     >
                       <Sparkles className="w-4 h-4 text-[var(--status-info)] shrink-0 mt-0.5" />
                       <div>
