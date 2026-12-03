@@ -87,7 +87,7 @@
 
 | File | Purpose | Roadmap Role |
 | :--- | :--- | :--- |
-| `src/components/views/OverviewView.tsx` | Platform KPIs, system health indicators, quick action cards | Live platform stats from /api/admin/stats include salon/user/appointment counts, Tehran current-month booking revenue and active staff; sample time series are Demo-only |
+| `src/components/views/OverviewView.tsx` | Platform KPIs, pending-salon decision queue, system health indicators | Decision queue appears directly after top KPIs and before finance/trend sections; production metrics remain server-backed and Demo series stay labeled |
 | `src/components/views/BusinessesViewDrawer.tsx` | Salon detail side drawer, operational facts, and delegated status/plan/note actions | Presentational child; parent owns data and action handlers; monitoring-note writes remain disabled in Production |
 | `src/components/views/BusinessesViewModals.tsx` | Add-salon form and plan-change modal rendering | Controlled by BusinessesView; API/data mutations remain in the parent view |
 | `src/components/views/BusinessesViewResults.tsx` | Salon card-grid and table results with pagination | Presentational child; filters, sort state, data, and mutations remain in BusinessesView |
@@ -109,7 +109,7 @@ The former ConfirmModal, Card and ErrorState primitives and unused barrel files 
 
 | File | Purpose | Roadmap Role |
 | :--- | :--- | :--- |
-| `src/components/common/Header.tsx` | Context header, command search, notifications and actions | Production notification dropdown does not surface Demo fixtures; live notification aggregation remains unconnected |
+| `src/components/common/Header.tsx` | Context header, command search, notifications and actions | Production notification dropdown hides Demo fixtures; demo alert rows are keyboard-accessible buttons; live notification aggregation remains unconnected |
 | `src/components/common/Sidebar.tsx` | Admin sidebar with badge counters and collapsible state | Retain |
 | `src/components/common/CommandPalette.tsx` | Global command search (`Ctrl+K`) | Retain |
 | `src/components/common/ShortcutsModal.tsx` | Keyboard shortcut help modal | Retain |
