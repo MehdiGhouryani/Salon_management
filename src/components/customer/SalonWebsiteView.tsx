@@ -366,7 +366,7 @@ export const SalonWebsiteView: React.FC = () => {
                             <p className="mt-2 text-base text-[var(--text-secondary)]">
                               {s.duration}،{' '}
                               <span className="tabular-nums text-[var(--text-primary)]">
-                                {formatNumber(s.price)} تومان
+                                تعرفه پایه: {formatNumber(s.price)} تومان
                               </span>
                             </p>
                           </div>

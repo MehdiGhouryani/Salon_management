@@ -87,7 +87,10 @@ const BookingFlowView: React.FC<Omit<BookingModalProps, 'isOpen'>> = ({
             <p className="text-sm text-[var(--text-secondary)] flex items-baseline justify-between gap-3">
               <span className="min-w-0 truncate">{summary.join('، ')}</span>
               <span className="shrink-0 tabular-nums text-[var(--text-primary)]">
-                {formatNumber(flow.service.price)}
+                <span className="block text-[10px] text-[var(--text-muted)] text-end">
+                  {flow.chosenSlot ? 'تعرفه این متخصص' : 'تعرفه پایه'}
+                </span>
+                {formatNumber(flow.effectivePrice)}
                 <span className="text-xs text-[var(--text-muted)] ms-1">تومان</span>
               </span>
             </p>

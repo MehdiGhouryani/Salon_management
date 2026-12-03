@@ -10,6 +10,8 @@ export interface AvailableSlotItem {
   available: boolean;
   staffId?: string;
   staffName?: string;
+  durationMinutes?: number;
+  price?: number;
   conflictReason?: string;
 }
 
@@ -217,6 +219,9 @@ export function useBookingFlow(
     if (!service) return setError('خدمتی انتخاب نشده است.');
     if (otpStage !== 'verified') return setError('ابتدا شماره موبایل را تأیید کنید.');
     if (!time) return setError('ساعت نوبت مشخص نشده است.');
+    if (!chosenSlot?.available || !chosenSlot.staffId) {
+      return setError('اطلاعات این سانس به‌روز نیست. ساعت‌های آزاد را دوباره دریافت کنید.');
+    }
     setBusy(true);
     setError('');
     try {
@@ -230,7 +235,8 @@ export function useBookingFlow(
         body: JSON.stringify({
           salonId: salon.id,
           serviceId: service.id,
-          staffId: staff === 'any' ? undefined : staff.id,
+          // Keep the selected availability slot bound to the same specialist at write time.
+          staffId: chosenSlot.staffId,
           bookingDate: day.dateKey,
           bookingTime: time,
           clientName: clientName.trim(),
@@ -259,9 +265,11 @@ export function useBookingFlow(
         salonName: salon.name,
         clientName: appt.client_name,
         clientPhone: appt.client_phone,
+        serviceId: service.id,
+        staffId: appt.staff_id,
         serviceName: service.name,
         serviceCategory: service.category,
-        staffName: staffLabel,
+        staffName: salon.staff.find((member) => member.id === appt.staff_id)?.name || chosenSlot.staffName || staffLabel,
         date: day.label,
         time: toPersianDigits(time), // the server speaks Latin digits; the app shows Persian ones
         price: typeof appt.price === 'string' ? parseInt(appt.price, 10) : appt.price,
@@ -276,13 +284,16 @@ export function useBookingFlow(
     } finally {
       setBusy(false);
     }
-  }, [service, otpStage, bookingGrant, time, salon, staff, day, clientName, clientPhone, notes, staffLabel, onBookingSuccess]);
+  }, [service, otpStage, bookingGrant, time, salon, staff, day, clientName, clientPhone, notes, staffLabel, chosenSlot, onBookingSuccess]);
 
   return {
     step, next, back,
     service, setService, staff, setStaff,
     days, day, setDay,
     slots, slotsLoading, slotsFailed, isOpenOnDay, closedReason, time, setTime,
+    chosenSlot,
+    effectivePrice: chosenSlot?.price ?? service?.price ?? 0,
+    effectiveDurationMinutes: chosenSlot?.durationMinutes ?? service?.durationMinutes ?? 60,
     retrySlots: () => setReloadKey((k) => k + 1),
     clientName, setClientName, clientPhone, setClientPhone,
     otpStage, setOtpStage, otpCode, setOtpCode, resendIn,

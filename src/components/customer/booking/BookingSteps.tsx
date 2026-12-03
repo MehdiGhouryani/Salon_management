@@ -52,6 +52,7 @@ export const StepService: React.FC<{ salon: DetailedSalonData; flow: BookingFlow
               <span className="block text-sm text-[var(--text-secondary)] mt-0.5">{s.duration}</span>
             </span>
             <span className="shrink-0 text-[15px] tabular-nums">
+              <span className="block text-[10px] text-[var(--text-muted)] text-end">قیمت پایه</span>
               {formatNumber(s.price)}
               <span className="text-xs text-[var(--text-muted)] ms-1">تومان</span>
             </span>
@@ -88,6 +89,9 @@ export const StepService: React.FC<{ salon: DetailedSalonData; flow: BookingFlow
         );
       })}
     </div>
+    <p className="mt-3 text-xs leading-6 text-[var(--text-muted)]">
+      تعرفه و مدت نهایی ممکن است با توجه به متخصص متفاوت باشد؛ مبلغ دقیق پس از انتخاب ساعت آزاد نمایش داده می‌شود.
+    </p>
   </div>
 );
 
@@ -172,7 +176,17 @@ export const StepTime: React.FC<{ flow: BookingFlow }> = ({ flow }) => (
       </div>
     )}
 
-    <p className="mt-6 text-sm text-[var(--text-secondary)]">
+    {flow.chosenSlot?.available && (
+      <div className="mt-4 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-3 text-sm">
+        <p className="font-medium text-[var(--text-primary)]">{flow.chosenSlot.staffName}</p>
+        <p className="mt-1 text-[var(--text-secondary)]">
+          مدت: {toPersianDigits(String(flow.effectiveDurationMinutes))} دقیقه
+          <span className="mx-2">·</span>
+          مبلغ: {formatNumber(flow.effectivePrice)} تومان
+        </p>
+      </div>
+    )}
+    <p className="mt-4 text-sm text-[var(--text-secondary)]">
       رزرو رایگان است. هزینه‌ی خدمت را بعد از انجام کار، حضوری در سالن پرداخت می‌کنید.
     </p>
   </div>
@@ -275,7 +289,8 @@ export const StepConfirm: React.FC<{
               ['خدمت', flow.service?.name],
               ['متخصص', flow.staffLabel],
               ['زمان', `${shortDate(flow.day.label)} ${flow.day.sub}، ساعت ${toPersianDigits(flow.time)}`],
-              ['پرداخت', `حضوری در سالن، ${formatNumber(flow.service?.price ?? 0)} تومان`],
+              ['مدت', `${toPersianDigits(String(flow.effectiveDurationMinutes))} دقیقه`],
+              ['پرداخت', `حضوری در سالن، ${formatNumber(flow.effectivePrice)} تومان`],
             ].map(([k, v]) => (
               <div key={k} className="flex items-baseline justify-between gap-4 py-2.5 border-b border-[var(--border-subtle)] last:border-b-0">
                 <dt className="text-sm text-[var(--text-secondary)]">{k}</dt>
