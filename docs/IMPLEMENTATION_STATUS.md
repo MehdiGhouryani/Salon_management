@@ -316,7 +316,9 @@ the evidence.
 
 2. **Appointment Management & Rescheduling (`server/routes/salon.ts`)**:
    - Filterable appointments queue by status, date, specialist, and client search string (`GET /api/salon/:salonId/appointments`).
-   - Status transitions (`confirmed` -> `completed`, `cancelled`, `no_show`) enforced on server (`PATCH /api/salon/:salonId/appointments/:appointmentId/status`). Marking `completed` sets `payment_status = 'paid_in_person'`.
+   - Server-enforced transitions are `pending -> confirmed|cancelled|no_show` and `confirmed -> completed|cancelled|no_show`; `completed`, `cancelled`, and `no_show` are terminal states.
+   - The salon manager app distinguishes pending approval from confirmed appointments awaiting in-person settlement; approval and settlement use separate actions. `no_show` remains visible as a terminal status.
+   - Marking `completed` sets `payment_status = 'paid_in_person'`.
    - Rescheduling endpoint (`PATCH /api/salon/:salonId/appointments/:appointmentId/reschedule`) verifies target time slot overlap (`checkSlotOverlap`) excluding current appointment ID. Overlapping reschedules are rejected with 409 Conflict.
    - Manual walk-in / phone booking creation (`POST /api/salon/:salonId/appointments`) normalizes client mobile numbers and checks slot availability.
 
