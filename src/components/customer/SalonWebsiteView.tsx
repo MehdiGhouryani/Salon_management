@@ -12,6 +12,7 @@ import { Button } from '../ui/Button';
 import { BookingModal } from './BookingModal';
 import { BookingReceiptModal } from './BookingReceiptModal';
 import { CustomerSiteDrawer } from './CustomerSiteDrawer';
+import { getSalonPublicPath, getSalonPublicUrl } from '../../utils/salonUrl';
 
 const fa = (n: number) => toPersianDigits(String(n));
 
@@ -22,32 +23,37 @@ const fa = (n: number) => toPersianDigits(String(n));
 export const SalonWebsiteView: React.FC = () => {
   const { salons, currentSalonSlug, setCurrentSalonSlug, clientSession, customerBookings, addCustomerBooking, isDemoMode } = useAdmin();
 
-  // Phase 11 — real URL deep links: /salon/:slug. Refresh and direct links
-  // resolve to the correct salon; the persona itself stays server-guarded.
+  // Resolve direct links first. The URL sync effect waits until this initial
+  // parse completes so it cannot overwrite a requested salon with the default slug.
+  const [pathInitialized, setPathInitialized] = useState(false);
   useEffect(() => {
     const applyPath = () => {
-      const match = window.location.pathname.match(/^\/salon\/([\w-]+)\/?$/);
-      if (match && match[1] && match[1] !== currentSalonSlug) {
-        setCurrentSalonSlug(match[1]);
+      const match = window.location.pathname.match(/^\/salon\/([^/]+)\/?$/);
+      if (match?.[1]) {
+        let slug = match[1];
+        try { slug = decodeURIComponent(slug); } catch { /* Keep the raw path segment */ }
+        setCurrentSalonSlug(slug);
       }
+      setPathInitialized(true);
     };
     applyPath();
     window.addEventListener('popstate', applyPath);
     return () => window.removeEventListener('popstate', applyPath);
-  }, [currentSalonSlug, setCurrentSalonSlug]);
+  }, [setCurrentSalonSlug]);
 
-  // Keep the URL in sync when the slug changes (shareable storefront links).
+  // Keep shared links and browser history on the same canonical /salon/:slug route.
   useEffect(() => {
-    const desired = `/salon/${currentSalonSlug}`;
-    if (window.location.pathname !== desired) {
+    if (!pathInitialized) return;
+    const desired = getSalonPublicPath(currentSalonSlug);
+    if (desired && window.location.pathname !== desired) {
       window.history.replaceState(null, '', desired);
     }
-  }, [currentSalonSlug]);
+  }, [pathInitialized, currentSalonSlug]);
 
   // Phase 15 SEO: canonical URL, robots directives, and salon JSON-LD.
   // The storefront is the ONLY indexable persona; private consoles set noindex.
   useEffect(() => {
-    const canonical = `https://nobatara.ir/salon/${currentSalonSlug}`;
+    const canonical = getSalonPublicUrl(currentSalonSlug);
     const setMeta = (attr: 'name' | 'property', key: string, content: string) => {
       let el = document.head.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`);
       if (!el) {
@@ -106,6 +112,8 @@ export const SalonWebsiteView: React.FC = () => {
     if (!isDemoMode && loadState !== 'ready') return null; // never show demo catalog as production data
     return getSalonBySlug(currentSalonSlug, salons);
   }, [liveSalon, currentSalonSlug, salons, isDemoMode, loadState]);
+
+  const onlineBookingEnabled = salon?.onlineBookingEnabled !== false;
 
   // Phase 15 SEO: salon JSON-LD structured data (needs resolved salon).
   useEffect(() => {
@@ -199,6 +207,7 @@ export const SalonWebsiteView: React.FC = () => {
   }
 
   const book = (id?: string) => {
+    if (!onlineBookingEnabled) return;
     setServiceId(id);
     setBookingOpen(true);
   };
@@ -298,14 +307,22 @@ export const SalonWebsiteView: React.FC = () => {
                 </div>
               </dl>
               <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3">
-                <div className="hidden sm:block">
-                  <Button size="lg" className="rounded-full px-8" onClick={() => book()}>
-                    رزرو نوبت
-                  </Button>
-                </div>
-                <p className="text-sm text-[var(--text-secondary)]">
-                  رزرو رایگان است؛ هزینه را حضوری در سالن می‌پردازید.
-                </p>
+                {onlineBookingEnabled ? (
+                  <>
+                    <div className="hidden sm:block">
+                      <Button size="lg" className="rounded-full px-8" onClick={() => book()}>
+                        رزرو نوبت
+                      </Button>
+                    </div>
+                    <p className="text-sm text-[var(--text-secondary)]">
+                      رزرو رایگان است؛ هزینه را حضوری در سالن می‌پردازید.
+                    </p>
+                  </>
+                ) : (
+                  <p role="status" className="text-sm text-[var(--text-secondary)]">
+                    پذیرش نوبت آنلاین فعلاً غیرفعال است.{salon.phone ? ' برای هماهنگی با سالن تماس بگیرید.' : ''}
+                  </p>
+                )}
               </div>
             </section>
 
@@ -353,14 +370,18 @@ export const SalonWebsiteView: React.FC = () => {
                               </span>
                             </p>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => book(s.id)}
-                            aria-label={`رزرو ${s.name}`}
-                            className="shrink-0 h-10 px-5 rounded-full border border-[var(--border-strong)] text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] transition-colors cursor-pointer"
-                          >
-                            رزرو
-                          </button>
+                          {onlineBookingEnabled ? (
+                            <button
+                              type="button"
+                              onClick={() => book(s.id)}
+                              aria-label={`رزرو ${s.name}`}
+                              className="shrink-0 h-10 px-5 rounded-full border border-[var(--border-strong)] text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] transition-colors cursor-pointer"
+                            >
+                              رزرو
+                            </button>
+                          ) : (
+                            <span className="shrink-0 self-center text-xs text-[var(--text-muted)]">رزرو آنلاین غیرفعال</span>
+                          )}
                         </li>
                       ))}
                     </ul>
@@ -402,9 +423,11 @@ export const SalonWebsiteView: React.FC = () => {
 
             <footer className="mt-16 pb-14">
               <p className="text-3xl sm:text-4xl font-bold leading-[1.35]">{salon.name}</p>
-              <Button size="lg" className="mt-6 rounded-full px-8" onClick={() => book()}>
-                رزرو نوبت
-              </Button>
+              {onlineBookingEnabled && (
+                <Button size="lg" className="mt-6 rounded-full px-8" onClick={() => book()}>
+                  رزرو نوبت
+                </Button>
+              )}
               <p className="mt-8 text-sm text-[var(--text-muted)]">این صفحه با نوبت‌آرا ساخته شده است.</p>
             </footer>
           </div>
@@ -412,11 +435,13 @@ export const SalonWebsiteView: React.FC = () => {
 
       </div>
 
-      <div className="sm:hidden fixed inset-x-0 bottom-0 z-30 bg-[var(--bg-surface)] shadow-[0_-6px_20px_rgb(0_0_0/0.06)] px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-        <Button size="lg" className="w-full rounded-full" onClick={() => book()}>
-          رزرو نوبت
-        </Button>
-      </div>
+      {onlineBookingEnabled && (
+        <div className="sm:hidden fixed inset-x-0 bottom-0 z-30 bg-[var(--bg-surface)] shadow-[0_-6px_20px_rgb(0_0_0/0.06)] px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+          <Button size="lg" className="w-full rounded-full" onClick={() => book()}>
+            رزرو نوبت
+          </Button>
+        </div>
+      )}
 
       <BookingModal
         isOpen={bookingOpen}

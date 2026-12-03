@@ -43,9 +43,10 @@ interface ProfileTabProps {
   salon: ProfileSalon;
   isDemoMode: boolean;
   onlineBooking: boolean;
-  onToggleOnlineBooking: (next: boolean) => void;
+  onToggleOnlineBooking: (next: boolean) => void | Promise<void>;
   smsEnabled: boolean;
-  onToggleSms: (next: boolean) => void;
+  onToggleSms: (next: boolean) => void | Promise<void>;
+  settingsSaving?: boolean;
   isDark: boolean;
   onSetDark: (dark: boolean) => void;
   onOpenSubscription: () => void;
@@ -78,6 +79,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   onToggleOnlineBooking,
   smsEnabled,
   onToggleSms,
+  settingsSaving = false,
   isDark,
   onSetDark,
   onOpenSubscription,
@@ -208,10 +210,10 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
             title="پذیرش نوبت آنلاین"
             description="مشتری‌ها می‌توانند از وب‌سایت سالن نوبت بگیرند."
           >
-            <Switch label="پذیرش نوبت آنلاین" checked={onlineBooking} onChange={onToggleOnlineBooking} />
+            <Switch label="پذیرش نوبت آنلاین" checked={onlineBooking} disabled={settingsSaving} onChange={onToggleOnlineBooking} />
           </SettingRow>
-          <SettingRow title="پیامک اطلاع‌رسانی" description="تأیید و یادآوری نوبت برای مشتری.">
-            <Switch label="پیامک اطلاع‌رسانی" checked={smsEnabled} onChange={onToggleSms} />
+          <SettingRow title="پیامک اطلاع‌رسانی نوبت" description="ترجیح ارسال پیامک‌های نوبت؛ ارسال خودکار یادآوری‌ها هنوز در این نسخه فعال نشده است.">
+            <Switch label="پیامک اطلاع‌رسانی نوبت" checked={smsEnabled} disabled={settingsSaving} onChange={onToggleSms} />
           </SettingRow>
         </SettingsSection>
 

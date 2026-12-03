@@ -34,6 +34,8 @@ export interface SalonProfile {
   plan: string;
   planExpiry: string | null;
   verifiedBadge: boolean;
+  onlineBookingEnabled: boolean;
+  smsNotificationsEnabled: boolean;
   rating: number | null;
   reviewsCount: number | null;
 }
@@ -168,6 +170,8 @@ export function useSalonOps(salonId: string, enabled: boolean) {
         plan: p.plan,
         planExpiry: p.planExpiry ?? p.plan_expiry ?? null,
         verifiedBadge: p.verifiedBadge,
+        onlineBookingEnabled: p.online_booking_enabled ?? p.onlineBookingEnabled ?? true,
+        smsNotificationsEnabled: p.sms_notifications_enabled ?? p.smsNotificationsEnabled ?? true,
         rating: p.rating,
         reviewsCount: p.reviewsCount,
       });

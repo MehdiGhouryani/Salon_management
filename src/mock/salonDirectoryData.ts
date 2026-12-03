@@ -35,6 +35,8 @@ export interface DetailedSalonData {
   address: string;
   city: string;
   phone: string;
+  onlineBookingEnabled?: boolean;
+  smsNotificationsEnabled?: boolean;
   features: string[];
   services: SalonServiceItem[];
   staff: SalonStaffItem[];

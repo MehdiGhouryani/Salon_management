@@ -168,8 +168,11 @@ export const SalonAppView: React.FC = () => {
   const [paymentEnabled, setPaymentEnabled] = useState(false);
   const [billingLoading, setBillingLoading] = useState(false);
 
-  const [onlineBookingEnabled, setOnlineBookingEnabled] = useState(true);
-  const [smsNotificationEnabled, setSmsNotificationEnabled] = useState(true);
+  const [demoOnlineBookingEnabled, setDemoOnlineBookingEnabled] = useState(true);
+  const [demoSmsNotificationsEnabled, setDemoSmsNotificationsEnabled] = useState(true);
+  const [salonSettingsSaving, setSalonSettingsSaving] = useState(false);
+  const onlineBookingEnabled = isDemoMode ? demoOnlineBookingEnabled : (serverProfile?.onlineBookingEnabled ?? true);
+  const smsNotificationEnabled = isDemoMode ? demoSmsNotificationsEnabled : (serverProfile?.smsNotificationsEnabled ?? true);
 
   const salonBookings = useMemo(
     () =>
@@ -360,20 +363,28 @@ export const SalonAppView: React.FC = () => {
     });
   };
 
-  // A setting is only reported as changed when something really changed it.
-  const guardedToggle =
-    (label: string, apply: (next: boolean) => void) => (next: boolean) => {
-      if (!isDemoMode) {
-        addToast({
-          type: 'error',
-          title: 'تغییر تنظیمات در نسخه عملیاتی متصل نیست',
-          message: 'ذخیره تنظیمات پس از اتصال به سرور فعال می‌شود.',
-        });
-        return;
-      }
-      apply(next);
+  const handleSalonPreferenceChange = async (
+    field: 'onlineBookingEnabled' | 'smsNotificationsEnabled',
+    next: boolean
+  ) => {
+    const label = field === 'onlineBookingEnabled' ? 'پذیرش نوبت آنلاین' : 'پیامک اطلاع‌رسانی نوبت';
+    if (isDemoMode) {
+      if (field === 'onlineBookingEnabled') setDemoOnlineBookingEnabled(next);
+      else setDemoSmsNotificationsEnabled(next);
       addToast({ type: 'info', title: `[شبیه‌سازی دمو] ${label} ${next ? 'فعال' : 'غیرفعال'} شد` });
-    };
+      return;
+    }
+
+    if (salonSettingsSaving) return;
+    setSalonSettingsSaving(true);
+    const saved = await ops.saveProfile({ [field]: next });
+    setSalonSettingsSaving(false);
+    if (saved) {
+      addToast({ type: 'success', title: 'تنظیم سالن ذخیره شد', message: `${label} ${next ? 'فعال' : 'غیرفعال'} شد.` });
+    } else {
+      addToast({ type: 'error', title: 'ذخیره تنظیم سالن ناموفق بود', message: ops.error || 'دوباره تلاش کنید.' });
+    }
+  };
 
   const handleSaveWorkingHours = async (hours: Array<{ dayOfWeek: number; startTime: string; endTime: string; isClosed: boolean }>) => {
     const saved = await ops.saveSalonHours(hours);
@@ -566,9 +577,10 @@ export const SalonAppView: React.FC = () => {
           salon={currentSalon}
           isDemoMode={isDemoMode}
           onlineBooking={onlineBookingEnabled}
-          onToggleOnlineBooking={guardedToggle('پذیرش نوبت آنلاین', setOnlineBookingEnabled)}
+          onToggleOnlineBooking={(next) => handleSalonPreferenceChange('onlineBookingEnabled', next)}
           smsEnabled={smsNotificationEnabled}
-          onToggleSms={guardedToggle('پیامک اطلاع‌رسانی', setSmsNotificationEnabled)}
+          onToggleSms={(next) => handleSalonPreferenceChange('smsNotificationsEnabled', next)}
+          settingsSaving={salonSettingsSaving}
           isDark={isDark}
           onSetDark={(dark) => {
             if (dark !== isDark) toggleTheme();

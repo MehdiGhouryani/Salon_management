@@ -7,6 +7,7 @@ import {
   toLatinDigits,
 } from '../../src/utils/formatters.ts';
 import { SLOTS, timeToMinutes } from '../../src/utils/booking.ts';
+import { getSalonPublicPath, getSalonPublicUrl } from '../../src/utils/salonUrl.ts';
 
 describe('shared Persian front-end utilities', () => {
   it('normalizes Persian and Arabic digits to Latin digits', () => {
@@ -27,6 +28,13 @@ describe('shared Persian front-end utilities', () => {
   it('shortens the existing Persian date-label format', () => {
     expect(shortDate('امروز (پنجشنبه ۸ آبان)')).toBe('امروز');
     expect(shortDate('۱۴۰۵-۰۸-۲۸')).toBe('۱۴۰۵-۰۸-۲۸');
+  });
+
+  it('builds one canonical public URL for salon pages and safely encodes slugs', () => {
+    expect(getSalonPublicPath('gisara')).toBe('/salon/gisara');
+    expect(getSalonPublicUrl('gisara')).toBe('https://nobatara.ir/salon/gisara');
+    expect(getSalonPublicPath('')).toBe('');
+    expect(getSalonPublicPath('salon one')).toBe('/salon/salon%20one');
   });
 
   it('parses Persian time digits and shares the same slot presets', () => {
