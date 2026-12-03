@@ -20,6 +20,7 @@ interface BookingDetailSheetProps {
   booking: CustomerBooking | null;
   staff: SalonStaffItem[];
   onClose: () => void;
+  onApprove: (b: CustomerBooking) => void | Promise<void>;
   onSettle: (b: CustomerBooking) => void | Promise<void>;
   onCancel: (b: CustomerBooking) => void | Promise<void>;
   onSave: (b: CustomerBooking, changes: BookingChanges) => boolean | Promise<boolean>;
@@ -27,10 +28,12 @@ interface BookingDetailSheetProps {
   smsEnabled?: boolean;
 }
 
-const STATUS = {
-  confirmed: { label: 'در انتظار تسویه', variant: 'warning' as const },
-  completed: { label: 'تسویه شد', variant: 'success' as const },
-  cancelled: { label: 'لغو شد', variant: 'neutral' as const },
+const STATUS: Record<CustomerBooking['status'], { label: string; variant: 'warning' | 'success' | 'neutral' }> = {
+  pending: { label: 'در انتظار تأیید', variant: 'warning' },
+  confirmed: { label: 'در انتظار تسویه', variant: 'warning' },
+  completed: { label: 'تسویه شد', variant: 'success' },
+  cancelled: { label: 'لغو شد', variant: 'neutral' },
+  no_show: { label: 'مراجعه نکرد', variant: 'neutral' },
 };
 
 const Fact: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
@@ -44,6 +47,7 @@ export const BookingDetailSheet: React.FC<BookingDetailSheetProps> = ({
   booking,
   staff,
   onClose,
+  onApprove,
   onSettle,
   onCancel,
   onSave,
@@ -66,6 +70,7 @@ export const BookingDetailSheet: React.FC<BookingDetailSheetProps> = ({
 
   if (!booking) return null;
   const st = STATUS[booking.status];
+  const awaitingApproval = booking.status === 'pending';
   const editable = booking.status === 'confirmed';
   const dirty =
     time !== booking.time || staffName !== booking.staffName || notes !== (booking.notes || '');
@@ -100,11 +105,17 @@ export const BookingDetailSheet: React.FC<BookingDetailSheetProps> = ({
         </span>
       }
       footer={
-        editable ? (
+        editable || awaitingApproval ? (
           <div className="space-y-3">
-            <Button size="lg" className="w-full" variant="success" onClick={() => onSettle(booking)}>
-              تکمیل خدمت و ثبت تسویه حضوری
-            </Button>
+            {awaitingApproval ? (
+              <Button size="lg" className="w-full" variant="success" onClick={() => onApprove(booking)}>
+                تأیید نوبت
+              </Button>
+            ) : (
+              <Button size="lg" className="w-full" variant="success" onClick={() => onSettle(booking)}>
+                تکمیل خدمت و ثبت تسویه حضوری
+              </Button>
+            )}
             {confirmCancel ? (
               <div className="rounded-xl border border-[var(--border-default)] p-3">
                 <p className="text-sm text-[var(--text-primary)]">
