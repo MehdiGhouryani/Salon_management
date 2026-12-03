@@ -47,6 +47,10 @@ Business status changes (`active/suspended/...`) are super-admin only
 | PUT | `/staff/:staffId/services` | `manage_staff` | replace complete assignment set; an empty `serviceIds` array clears assignments |
 | DELETE | `/staff/:staffId/services/:serviceId` | `manage_staff` | unassign — `404 ASSIGNMENT_NOT_FOUND` if absent |
 
+**Assignment behavior:** `POST /staff/:staffId/services` with `serviceIds` is additive; the single-service `serviceId` form can set `customPrice`, `customDuration`, and `isPrimary`. `PUT` replaces the assignment set: omitted services are removed, new services are added with defaults, and unchanged assignments retain their existing override and primary fields.
+
+**Current limitation:** per-specialist custom price/duration values are persisted by the assignment API, but the salon UI does not expose those fields and the booking availability/create/reschedule engine still uses the catalog service's base price and duration. Do not treat these overrides as active customer-booking pricing until that full flow is implemented.
+
 ## 4. Schedule
 
 | Method | Path | Permission | Notes |
