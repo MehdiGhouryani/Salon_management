@@ -4,6 +4,7 @@ import { CustomerBooking } from '../../types/admin';
 import { Button } from '../ui/Button';
 import { formatNumber } from '../../utils/formatters';
 import { FlowFrame } from './FlowFrame';
+import { copyTextToClipboard } from '../../utils/clipboard';
 
 interface BookingReceiptModalProps {
   isOpen: boolean;
@@ -29,12 +30,14 @@ export const BookingReceiptModal: React.FC<BookingReceiptModalProps> = ({
   salonAddress,
 }) => {
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
   if (!isOpen || !booking) return null;
 
-  const copyCode = () => {
-    navigator.clipboard?.writeText(booking.trackingCode);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const copyCode = async () => {
+    const didCopy = await copyTextToClipboard(booking.trackingCode);
+    setCopied(didCopy);
+    setCopyFailed(!didCopy);
+    if (didCopy) window.setTimeout(() => setCopied(false), 2000);
   };
 
   return (
@@ -72,8 +75,10 @@ export const BookingReceiptModal: React.FC<BookingReceiptModalProps> = ({
           {copied ? 'کپی شد' : 'کپی'}
         </button>
       </div>
-      <p className="mt-1 text-sm text-[var(--text-secondary)]">
-        این کد را هنگام مراجعه یا تماس با سالن همراه داشته باشید.
+      <p className="mt-1 text-sm text-[var(--text-secondary)]" role={copyFailed ? 'alert' : undefined}>
+        {copyFailed
+          ? 'کپی خودکار انجام نشد؛ کد پیگیری را انتخاب و دستی کپی کنید.'
+          : 'این کد را هنگام مراجعه یا تماس با سالن همراه داشته باشید.'}
       </p>
 
       <dl className="mt-6">
