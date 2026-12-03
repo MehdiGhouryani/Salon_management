@@ -31,7 +31,7 @@
 │ client_name, client_phone                                                  │
 │ booking_date, booking_time                                                 │
 │ price, payment_method ('in_person')                                        │
-│ status ('confirmed', 'completed', 'cancelled')                             │
+│ status ('pending', 'confirmed', 'completed', 'cancelled', 'no_show')      │
 │ created_at, updated_at                                                     │
 │ CONSTRAINT: UNIQUE (salon_id, staff_id, booking_date, booking_time)        │
 └────────────────────────────────────────────────────────────────────────────┘
