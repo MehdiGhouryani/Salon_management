@@ -23,3 +23,15 @@ test('visitor can browse the salon storefront and see services and specialists',
   await expect(page.getByRole('button', { name: 'رزرو نوبت' }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'نوبت‌های من' })).toBeVisible();
 });
+
+test('a direct shared salon URL opens the requested salon and stays canonical', async ({ page }) => {
+  await page.goto('/salon/kazhal');
+
+  await expect(
+    page.getByRole('heading', { name: 'کلینیک و مرکز ناخن کژال', exact: true })
+  ).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole('heading', { name: 'خدمات و قیمت‌ها' })).toBeVisible();
+
+  const pathname = await page.evaluate(() => window.location.pathname);
+  expect(pathname).toBe('/salon/kazhal');
+});
