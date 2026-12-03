@@ -157,6 +157,43 @@ export const OverviewView: React.FC = () => {
         />
       </div>
 
+      <section aria-labelledby="overview-pending-title" className="rounded-2xl border border-border-default bg-surface p-4 sm:p-5">
+        <div className="flex items-center justify-between gap-3 border-b border-border-subtle pb-3">
+          <div>
+            <h3 id="overview-pending-title" className="text-sm font-semibold text-text-main">سالن‌های منتظر تصمیم</h3>
+            <p className="mt-1 text-[11px] text-text-muted">
+              {queue ? `${toPersianDigits(queue.total)} سالن در انتظار بررسی` : dashboard.loading ? 'در حال دریافت…' : 'آمار در دسترس نیست'}
+            </p>
+          </div>
+          <button type="button" onClick={() => setActiveTab('businesses')} className="text-xs font-semibold text-text-main hover:underline">همه سالن‌ها</button>
+        </div>
+
+        {!isDemoMode && dashboard.error ? (
+          <EmptyState className="mt-4" title="صف سالن‌ها دریافت نشد" description={dashboard.error} action={{ label: 'تلاش دوباره', onClick: () => void dashboard.load() }} />
+        ) : !queue || queue.items.length === 0 ? (
+          <EmptyState className="mt-4" title="سالن منتظر تصمیمی وجود ندارد" description="در حال حاضر موردی برای بررسی ثبت نشده است." />
+        ) : (
+          <ul className="divide-y divide-border-subtle">
+            {queue.items.map((salon) => (
+              <li key={salon.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center">
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-text-main">{salon.name}</p>
+                  <p className="mt-1 text-xs text-text-muted">{salon.city} · مدیر: {salon.ownerName}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => openSalonDetails(salon as Salon)}
+                  className="self-start rounded-lg border border-border-default px-3 py-1.5 text-xs font-semibold text-text-main transition-colors hover:bg-subsurface sm:self-center"
+                >
+                  بررسی جزئیات
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="mt-2 text-[11px] text-text-muted">برای تأیید یا رد، جزئیات سالن را باز کنید؛ دلیل تغییر وضعیت در گزارش ممیزی ثبت می‌شود.</p>
+      </section>
+
       <section aria-labelledby="overview-finance-title" className="rounded-2xl border border-border-default bg-surface p-4 sm:p-5">
         <div className="flex items-center justify-between gap-3">
           <div>
@@ -331,42 +368,7 @@ export const OverviewView: React.FC = () => {
         </section>
       )}
 
-      <section aria-labelledby="overview-pending-title" className="rounded-2xl border border-border-default bg-surface p-4 sm:p-5">
-        <div className="flex items-center justify-between gap-3 border-b border-border-subtle pb-3">
-          <div>
-            <h3 id="overview-pending-title" className="text-sm font-semibold text-text-main">سالن‌های منتظر تصمیم</h3>
-            <p className="mt-1 text-[11px] text-text-muted">
-              {queue ? `${toPersianDigits(queue.total)} سالن در انتظار بررسی` : dashboard.loading ? 'در حال دریافت…' : 'آمار در دسترس نیست'}
-            </p>
-          </div>
-          <button type="button" onClick={() => setActiveTab('businesses')} className="text-xs font-semibold text-text-main hover:underline">همه سالن‌ها</button>
-        </div>
 
-        {!isDemoMode && dashboard.error ? (
-          <EmptyState className="mt-4" title="صف سالن‌ها دریافت نشد" description={dashboard.error} action={{ label: 'تلاش دوباره', onClick: () => void dashboard.load() }} />
-        ) : !queue || queue.items.length === 0 ? (
-          <EmptyState className="mt-4" title="سالن منتظر تصمیمی وجود ندارد" description="در حال حاضر موردی برای بررسی ثبت نشده است." />
-        ) : (
-          <ul className="divide-y divide-border-subtle">
-            {queue.items.map((salon) => (
-              <li key={salon.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center">
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-text-main">{salon.name}</p>
-                  <p className="mt-1 text-xs text-text-muted">{salon.city} · مدیر: {salon.ownerName}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => openSalonDetails(salon as Salon)}
-                  className="self-start rounded-lg border border-border-default px-3 py-1.5 text-xs font-semibold text-text-main transition-colors hover:bg-subsurface sm:self-center"
-                >
-                  بررسی جزئیات
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <p className="mt-2 text-[11px] text-text-muted">برای تأیید یا رد، جزئیات سالن را باز کنید؛ دلیل تغییر وضعیت در گزارش ممیزی ثبت می‌شود.</p>
-      </section>
     </div>
   );
 };
