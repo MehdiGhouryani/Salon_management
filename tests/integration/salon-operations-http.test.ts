@@ -196,6 +196,106 @@ describe('Staff schedule (Phase 10, integration)', () => {
   });
 });
 
+describe('Service catalog validation (integration)', () => {
+  const serviceUrl = `${baseUrl}/api/salon/sal-101/services`;
+
+  it('rejects unsafe prices and invalid durations during service creation', async () => {
+    const invalidPayloads = [
+      { price: 'not-a-number' },
+      { price: '120.5' },
+      { price: -1 },
+      { price: Number.MAX_SAFE_INTEGER + 1 },
+      { durationMinutes: 0 },
+      { durationMinutes: -15 },
+      { durationMinutes: 30.5 },
+      { durationMinutes: '45.5' },
+      { durationMinutes: null },
+    ];
+
+    for (const invalidFields of invalidPayloads) {
+      const res = await fetch(serviceUrl, {
+        method: 'POST',
+        headers: authHeaders(ownerToken),
+        body: JSON.stringify({
+          name: 'خدمت آزمایشی اعتبارسنجی',
+          category: 'hair',
+          price: 100000,
+          durationMinutes: 60,
+          ...invalidFields,
+        }),
+      });
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toBe('INVALID_SERVICE_CONSTRAINTS');
+    }
+  });
+
+  it('accepts a zero price and applies the default duration when omitted', async () => {
+    const { serviceRepository } = await import('../../server/repositories/serviceRepository.ts');
+    let createdId = '';
+
+    try {
+      const res = await fetch(serviceUrl, {
+        method: 'POST',
+        headers: authHeaders(ownerToken),
+        body: JSON.stringify({
+          name: '  خدمت رایگان آزمایشی  ',
+          category: 'other',
+          price: '0',
+        }),
+      });
+      expect(res.status).toBe(201);
+      const data = await res.json();
+      createdId = data.service.id;
+      expect(data.service.name).toBe('خدمت رایگان آزمایشی');
+      expect(Number(data.service.price)).toBe(0);
+      expect(data.service.duration_minutes).toBe(60);
+    } finally {
+      if (createdId) await serviceRepository.delete(createdId);
+    }
+  });
+
+  it('rejects invalid service edits before changing the stored record', async () => {
+    const { serviceRepository } = await import('../../server/repositories/serviceRepository.ts');
+    const before = await serviceRepository.findById('srv-101');
+    expect(before).toBeTruthy();
+
+    const invalidPayloads = [
+      { price: 'invalid' },
+      { price: 1250.5 },
+      { price: -1 },
+      { price: Number.MAX_SAFE_INTEGER + 1 },
+      { durationMinutes: 0 },
+      { durationMinutes: '90.5' },
+      { durationMinutes: null },
+      { name: '   ' },
+      { category: 123 },
+      { categoryLabel: 'x'.repeat(65) },
+      { description: 42 },
+      { isActive: 'false' },
+    ];
+
+    for (const payload of invalidPayloads) {
+      const res = await fetch(`${serviceUrl}/srv-101`, {
+        method: 'PATCH',
+        headers: authHeaders(ownerToken),
+        body: JSON.stringify(payload),
+      });
+      expect(res.status).toBe(400);
+    }
+
+    const after = await serviceRepository.findById('srv-101');
+    expect(after).toMatchObject({
+      name: before!.name,
+      category: before!.category,
+      category_label: before!.category_label,
+      price: before!.price,
+      duration_minutes: before!.duration_minutes,
+      description: before!.description,
+      is_active: before!.is_active,
+    });
+  });
+});
+
 describe('Service assignments (Phase 10, integration)', () => {
   it('assigns a valid bulk service set and returns assigned IDs in the staff roster', async () => {
     const res = await fetch(`${baseUrl}/api/salon/sal-101/staff/stf-101/services`, {
