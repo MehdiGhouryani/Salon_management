@@ -9,6 +9,42 @@ import { extractClientIp } from '../services/auth/sessionService.ts';
 // Mounted beneath salonRouter; tenant params and parent CSRF/membership gates are inherited.
 export const salonServicesRouter = express.Router({ mergeParams: true });
 
+const MAX_SERVICE_NAME_LENGTH = 128;
+const MAX_SERVICE_CATEGORY_LENGTH = 64;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function parseSafeInteger(value: unknown, minimum: number): number | null {
+  if (typeof value === 'number') {
+    return Number.isSafeInteger(value) && value >= minimum ? value : null;
+  }
+  if (typeof value !== 'string' || value.trim() === '' || !/^-?\\d+$/.test(value.trim())) {
+    return null;
+  }
+  const parsed = Number(value.trim());
+  return Number.isSafeInteger(parsed) && parsed >= minimum ? parsed : null;
+}
+
+function isValidText(value: unknown, maxLength: number): value is string {
+  return typeof value === 'string' && value.trim().length > 0 && value.trim().length <= maxLength;
+}
+
+function sendInvalidServiceData(res: Response): void {
+  res.status(400).json({
+    error: 'INVALID_SERVICE_DATA',
+    message: 'نام، دسته‌بندی یا سایر اطلاعات متنی خدمت معتبر نیست.',
+  });
+}
+
+function sendInvalidServiceConstraints(res: Response): void {
+  res.status(400).json({
+    error: 'INVALID_SERVICE_CONSTRAINTS',
+    message: 'قیمت باید عدد صحیح صفر یا بیشتر و مدت زمان باید عدد صحیح بزرگ‌تر از صفر باشد.',
+  });
+}
+
 /**
  * GET /api/salon/:salonId/services
  * Lists salon services (active and inactive)
@@ -41,21 +77,33 @@ salonServicesRouter.post(
   requireSalonPermission('manage_services'),
   async (req: Request, res: Response): Promise<void> => {
     const salonId = String(req.params.salonId);
-    const { name, category, categoryLabel, price, durationMinutes, description, isActive } = req.body || {};
-
-    if (!name || price === undefined || !category) {
-      res.status(400).json({
-        error: 'INVALID_SERVICE_DATA',
-        message: 'نام خدمت، دسته‌بندی و قیمت الزامی هستند.',
-      });
+    if (!isRecord(req.body)) {
+      sendInvalidServiceData(res);
       return;
     }
 
-    if (Number(price) < 0 || (durationMinutes && Number(durationMinutes) <= 0)) {
-      res.status(400).json({
-        error: 'INVALID_SERVICE_CONSTRAINTS',
-        message: 'قیمت و مدت زمان خدمت باید مقادیر مثبت باشند.',
-      });
+    const { name, category, categoryLabel, price, durationMinutes, description, isActive } = req.body;
+    const normalizedName = typeof name === 'string' ? name.trim() : '';
+    const normalizedCategory = typeof category === 'string' ? category.trim() : '';
+    const normalizedCategoryLabel = categoryLabel === undefined
+      ? normalizedName.slice(0, MAX_SERVICE_CATEGORY_LENGTH)
+      : typeof categoryLabel === 'string' ? categoryLabel.trim() : '';
+    const parsedPrice = parseSafeInteger(price, 0);
+    const parsedDuration = durationMinutes === undefined ? 60 : parseSafeInteger(durationMinutes, 1);
+
+    if (
+      !isValidText(normalizedName, MAX_SERVICE_NAME_LENGTH) ||
+      !isValidText(normalizedCategory, MAX_SERVICE_CATEGORY_LENGTH) ||
+      !isValidText(normalizedCategoryLabel, MAX_SERVICE_CATEGORY_LENGTH) ||
+      (description !== undefined && description !== null && typeof description !== 'string') ||
+      (isActive !== undefined && typeof isActive !== 'boolean')
+    ) {
+      sendInvalidServiceData(res);
+      return;
+    }
+
+    if (parsedPrice === null || parsedDuration === null) {
+      sendInvalidServiceConstraints(res);
       return;
     }
 
@@ -64,12 +112,12 @@ salonServicesRouter.post(
       const created = await serviceRepository.create({
         id: serviceId,
         salonId,
-        name: String(name).trim(),
-        category: String(category).trim(),
-        categoryLabel: categoryLabel ? String(categoryLabel).trim() : String(name).trim(),
-        price: Number(price),
-        durationMinutes: durationMinutes ? Number(durationMinutes) : 60,
-        description: description ? String(description).trim() : null,
+        name: normalizedName,
+        category: normalizedCategory,
+        categoryLabel: normalizedCategoryLabel,
+        price: parsedPrice,
+        durationMinutes: parsedDuration,
+        description: typeof description === 'string' && description.trim() ? description.trim() : null,
         isActive: isActive !== false,
       });
 
@@ -109,7 +157,6 @@ salonServicesRouter.patch(
   async (req: Request, res: Response): Promise<void> => {
     const salonId = String(req.params.salonId);
     const serviceId = String(req.params.serviceId);
-    const { name, category, categoryLabel, price, durationMinutes, description, isActive } = req.body || {};
 
     try {
       const existing = await serviceRepository.findById(serviceId);
@@ -121,15 +168,82 @@ salonServicesRouter.patch(
         return;
       }
 
-      const updated = await serviceRepository.update(serviceId, {
-        name,
-        category,
-        categoryLabel,
-        price: price !== undefined ? Number(price) : undefined,
-        durationMinutes: durationMinutes !== undefined ? Number(durationMinutes) : undefined,
-        description,
-        isActive,
-      });
+      if (!isRecord(req.body)) {
+        sendInvalidServiceData(res);
+        return;
+      }
+
+      const body = req.body;
+      const updates: {
+        name?: string;
+        category?: string;
+        categoryLabel?: string;
+        price?: number;
+        durationMinutes?: number;
+        description?: string | null;
+        isActive?: boolean;
+      } = {};
+
+      if ('name' in body) {
+        if (!isValidText(body.name, MAX_SERVICE_NAME_LENGTH)) {
+          sendInvalidServiceData(res);
+          return;
+        }
+        updates.name = body.name.trim();
+      }
+      if ('category' in body) {
+        if (!isValidText(body.category, MAX_SERVICE_CATEGORY_LENGTH)) {
+          sendInvalidServiceData(res);
+          return;
+        }
+        updates.category = body.category.trim();
+      }
+      if ('categoryLabel' in body) {
+        if (!isValidText(body.categoryLabel, MAX_SERVICE_CATEGORY_LENGTH)) {
+          sendInvalidServiceData(res);
+          return;
+        }
+        updates.categoryLabel = body.categoryLabel.trim();
+      }
+      if ('price' in body) {
+        const parsedPrice = parseSafeInteger(body.price, 0);
+        if (parsedPrice === null) {
+          sendInvalidServiceConstraints(res);
+          return;
+        }
+        updates.price = parsedPrice;
+      }
+      if ('durationMinutes' in body) {
+        const parsedDuration = parseSafeInteger(body.durationMinutes, 1);
+        if (parsedDuration === null) {
+          sendInvalidServiceConstraints(res);
+          return;
+        }
+        updates.durationMinutes = parsedDuration;
+      }
+      if ('description' in body) {
+        if (body.description !== null && typeof body.description !== 'string') {
+          sendInvalidServiceData(res);
+          return;
+        }
+        updates.description = typeof body.description === 'string' && body.description.trim()
+          ? body.description.trim()
+          : null;
+      }
+      if ('isActive' in body) {
+        if (typeof body.isActive !== 'boolean') {
+          sendInvalidServiceData(res);
+          return;
+        }
+        updates.isActive = body.isActive;
+      }
+
+      if (Object.keys(updates).length === 0) {
+        sendInvalidServiceData(res);
+        return;
+      }
+
+      const updated = await serviceRepository.update(serviceId, updates);
 
       await auditLogRepository.create({
         actor: req.user?.full_name || 'مدیر سالن',
