@@ -10,6 +10,7 @@ import {
   isValidHHMM,
   assertScheduleOpen,
   filterEligibleStaff,
+  assertStaffEligibleForService,
   effectiveWorkingHours,
   findBlockingException,
   tehranTodayIso,
@@ -540,7 +541,7 @@ export const bookingService = {
         break;
       }
 
-      if (!foundStaff) {
+      if (!foundStaff || !selectedStaffId || !endTime) {
         throw new BookingError('در این زمان هیچ متخصصی خالی نمی‌باشد.', 409, 'SLOT_UNAVAILABLE');
       }
 

@@ -838,6 +838,7 @@ export const appointmentRepository = {
              end_time = $3,
              staff_id = $4,
              notes = CASE WHEN $7::boolean THEN $8::text ELSE notes END,
+             price = CASE WHEN $9::boolean THEN $10::bigint ELSE price END,
              updated_at = NOW()
          WHERE id = $5
          RETURNING *`,

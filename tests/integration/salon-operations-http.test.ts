@@ -642,7 +642,7 @@ describe('Status transitions & manual booking (Phase 10, integration)', () => {
   it('invalid transition: completed appointment cannot become cancelled (409)', async () => {
     const created = await bookingService.createBooking({
       salonId: 'sal-101', serviceId: 'srv-101', staffId: 'stf-101',
-      bookingDate: STATUS_BOOKING_DATE, bookingTime: '17:00',
+      bookingDate: STATUS_BOOKING_DATE, bookingTime: '09:00',
       clientName: 'تست گذار وضعیت', clientPhone: '09362000003',
       ipAddress: '127.0.0.1', userAgent: 'ops-test',
     });
