@@ -9,6 +9,7 @@ import { formatNumber, isValidMobile, normalizePhone, toPersianDigits } from '..
 import { SalonQrModal } from '../common/SalonQrModal';
 import { ServerAuthModal } from '../common/ServerAuthModal';
 import { api, ApiError } from '../../api/client';
+import { getSalonPublicUrl } from '../../utils/salonUrl';
 import { Avatar } from '../ui/Avatar';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
@@ -218,12 +219,20 @@ export const CustomerSiteDrawer: React.FC<CustomerSiteDrawerProps> = ({
     });
   };
 
-  const copyLink = () => {
-    const url = `https://nobatara.ir/${currentSalon.slug || 'gisara'}`;
-    navigator.clipboard?.writeText(url);
-    setCopied(true);
-    addToast({ type: 'success', title: 'لینک سالن کپی شد', message: url });
-    setTimeout(() => setCopied(false), 2500);
+  const copyLink = async () => {
+    const url = getSalonPublicUrl(currentSalon.slug);
+    if (!url) {
+      addToast({ type: 'warning', title: 'لینک سالن هنوز آماده نیست' });
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      addToast({ type: 'success', title: 'لینک سالن کپی شد', message: url });
+      window.setTimeout(() => setCopied(false), 2500);
+    } catch {
+      addToast({ type: 'error', title: 'کپی لینک ناموفق بود', message: 'دسترسی مرورگر به کلیپ‌بورد را بررسی کنید.' });
+    }
   };
 
 
@@ -460,7 +469,7 @@ export const CustomerSiteDrawer: React.FC<CustomerSiteDrawerProps> = ({
                   dir="ltr"
                   className="flex-1 min-w-0 h-10 px-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-subsurface)] text-sm flex items-center truncate"
                 >
-                  nobatara.ir/{currentSalon.slug || 'gisara'}
+                  {getSalonPublicUrl(currentSalon.slug) || 'لینک هنوز آماده نیست'}
                 </div>
                 <Button
                   variant="outline"

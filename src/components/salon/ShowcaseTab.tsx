@@ -6,6 +6,7 @@ import { Input } from '../ui/Input';
 import { SafeImage } from '../ui/SafeImage';
 import { PageTitle } from './PageTitle';
 import { SettingsSection } from './SettingsSection';
+import { getSalonPublicUrl } from '../../utils/salonUrl';
 
 interface Preset {
   id: string;
@@ -56,7 +57,7 @@ export const ShowcaseTab: React.FC<ShowcaseTabProps> = ({
               dir="ltr"
               className="flex-1 min-w-[12rem] h-10 px-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-subsurface)] text-sm text-[var(--text-primary)] flex items-center tabular-nums truncate"
             >
-              nobatara.ir/{salon.slug}
+              {getSalonPublicUrl(salon.slug) || 'لینک هنوز آماده نیست'}
             </div>
             <Button
               variant="outline"

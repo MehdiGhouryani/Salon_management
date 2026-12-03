@@ -21,6 +21,7 @@ import { SubscriptionSheet } from '../salon/SubscriptionSheet';
 import { GatewayId, PlanId } from '../salon/plans';
 import { useSalonOps } from '../../hooks/useSalonOps';
 import { api, ApiError } from '../../api/client';
+import { getSalonPublicUrl } from '../../utils/salonUrl';
 
 /**
  * The salon manager's app: live salon identity and operations are read from
@@ -188,7 +189,8 @@ export const SalonAppView: React.FC = () => {
       addToast({ type: 'warning', title: 'لینک سالن هنوز آماده نیست', message: 'ابتدا اطلاعات سالن از سرور دریافت شود.' });
       return;
     }
-    const url = `https://nobatara.ir/${currentSalon.slug}`;
+    const url = getSalonPublicUrl(currentSalon.slug);
+    if (!url) return;
     void navigator.clipboard?.writeText(url);
     setCopiedLink(true);
     addToast({ type: 'success', title: 'لینک صفحه سالن کپی شد', message: url });
