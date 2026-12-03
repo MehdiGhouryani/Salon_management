@@ -8,6 +8,7 @@ import {
 } from '../../src/utils/formatters.ts';
 import { SLOTS, timeToMinutes } from '../../src/utils/booking.ts';
 import { getSalonPublicPath, getSalonPublicUrl } from '../../src/utils/salonUrl.ts';
+import { copyTextToClipboard } from '../../src/utils/clipboard.ts';
 
 describe('shared Persian front-end utilities', () => {
   it('normalizes Persian and Arabic digits to Latin digits', () => {
@@ -41,4 +42,22 @@ describe('shared Persian front-end utilities', () => {
     expect(timeToMinutes('۱۱:۳۰')).toBe(690);
     expect(SLOTS).toContain('۱۱:۳۰');
   });
+  it('reports clipboard success only after the browser accepts the write', async () => {
+    const copied: string[] = [];
+    const result = await copyTextToClipboard('  https://nobatara.ir/salon/gisara  ', {
+      writeText: async (text) => { copied.push(text); },
+    });
+
+    expect(result).toBe(true);
+    expect(copied).toEqual(['https://nobatara.ir/salon/gisara']);
+  });
+
+  it('does not report success when clipboard access is unavailable or rejected', async () => {
+    await expect(copyTextToClipboard('tracking-code', null)).resolves.toBe(false);
+    await expect(copyTextToClipboard('tracking-code', {
+      writeText: async () => { throw new Error('clipboard denied'); },
+    })).resolves.toBe(false);
+    await expect(copyTextToClipboard('   ', null)).resolves.toBe(false);
+  });
+
 });
