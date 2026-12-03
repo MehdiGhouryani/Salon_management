@@ -29,6 +29,7 @@ const tabTitles: Record<AdminTab, { title: string; subtitle: string }> = {
 
 export const Header: React.FC = React.memo(() => {
   const {
+    isDemoMode,
     activeTab,
     setActiveTab,
     salons,
@@ -41,9 +42,11 @@ export const Header: React.FC = React.memo(() => {
 
   const [notificationsOpen, setNotificationsOpen] = useState(false);
 
-  const pendingSalons = salons.filter((s) => s.status === 'pending');
-  const failedMessages = messages.filter((m) => m.status === 'failed' || m.status === 'retrying');
-  const openTickets = tickets.filter((t) => t.status === 'open' || t.status === 'in_progress');
+  // Context arrays are seeded with Demo fixtures in every environment.
+  // Never present those fixtures as live operational notifications.
+  const pendingSalons = isDemoMode ? salons.filter((s) => s.status === 'pending') : [];
+  const failedMessages = isDemoMode ? messages.filter((m) => m.status === 'failed' || m.status === 'retrying') : [];
+  const openTickets = isDemoMode ? tickets.filter((t) => t.status === 'open' || t.status === 'in_progress') : [];
   const totalAlerts = pendingSalons.length + failedMessages.length + openTickets.length;
 
   const currentInfo = tabTitles[activeTab] || tabTitles.overview;
@@ -134,11 +137,20 @@ export const Header: React.FC = React.memo(() => {
                     رویدادهای نیازمند بررسی
                   </h4>
                   <span className="text-[11px] text-[var(--brand-accent)] font-semibold tabular-nums">
-                    {toPersianDigits(totalAlerts)} مورد فعال
+                    {isDemoMode ? `${toPersianDigits(totalAlerts)} هشدار نمونه` : 'اعلان زنده متصل نیست'}
                   </span>
                 </div>
 
                 <div className="py-2.5 space-y-2 max-h-72 overflow-y-auto text-xs">
+                {!isDemoMode ? (
+                  <div role="status" aria-live="polite" className="flex flex-col items-center gap-2 py-5 text-center text-[var(--text-muted)]">
+                    <AlertTriangle className="w-6 h-6" />
+                    <p className="text-xs font-semibold text-[var(--text-primary)]">اعلان‌های زنده هنوز به این پنل متصل نشده‌اند.</p>
+                    <p className="text-[11px] leading-relaxed">برای بررسی وضعیت عملیاتی، بخش‌های سالن‌ها، پیامک، پشتیبانی و سلامت سیستم را جداگانه باز کنید.</p>
+                  </div>
+                ) : (
+                  <>
+
                   {pendingSalons.length > 0 && (
                     <div
                       onClick={() => {
@@ -205,6 +217,8 @@ export const Header: React.FC = React.memo(() => {
                       <p className="text-xs">سیستم در وضعیت مطلوب، بدون هشدار فعال</p>
                     </div>
                   )}
+                </>
+                )}
                 </div>
 
                 <div className="pt-2 text-center">
