@@ -256,7 +256,9 @@ salonStaffRouter.post(
             await staffRepository.assignService(
               staffId,
               requestedId,
-              customPrice === undefined ? existing?.custom_price ?? null : parsedCustomPrice,
+              customPrice === undefined
+                ? (existing?.custom_price == null ? null : Number(existing.custom_price))
+                : parsedCustomPrice,
               customDuration === undefined ? existing?.custom_duration_minutes ?? null : parsedCustomDuration,
               isPrimary === undefined ? existing?.is_primary ?? false : isPrimary === true,
               client
