@@ -169,8 +169,8 @@ export interface SecuritySettings {
   maxFailedLoginsBeforeLock: number;
   sessionTimeoutMinutes: number;
   rateLimitPerMinute: number;
-  maintenanceMode: boolean;
   dataMaskingEnabled: boolean;
+  maintenanceMode: boolean;
   ipBlacklist: string[];
 }
 
@@ -191,7 +191,7 @@ export interface CustomerBooking {
   price: number;
   paymentMethod: 'in_person'; // 100% In-person settlement at salon
   createdAt: string;
-  status: 'confirmed' | 'completed' | 'cancelled';
+  status: 'pending' | 'confirmed' | 'completed' | 'cancelled' | 'no_show';
   notes?: string;
   isDemo?: boolean;
 }
