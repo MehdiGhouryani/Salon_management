@@ -164,6 +164,7 @@ describe('Booking creation & authoritative pricing (unit, in-memory)', () => {
   });
 
 
+  it('Normalizes Persian numbers and formatted phone inputs', async () => {
     const res = await bookingService.createBooking({
       salonId: 'sal-101',
       serviceId: 'srv-104',
