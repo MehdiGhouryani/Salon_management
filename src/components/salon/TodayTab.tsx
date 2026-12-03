@@ -9,7 +9,7 @@ import { EmptyState } from '../ui/EmptyState';
 import { PageTitle } from './PageTitle';
 import { isTodayLabel, timeToMinutes, todayLabelFa } from '../../utils/booking';
 
-type Filter = 'all' | 'pending' | 'done' | 'cancelled';
+type Filter = 'all' | 'pending' | 'confirmed' | 'done' | 'cancelled' | 'no_show';
 
 const fa = (n: number) => toPersianDigits(String(n));
 const sum = (list: CustomerBooking[]) => list.reduce((s, b) => s + (b.price || 0), 0);
@@ -67,7 +67,7 @@ const Row: React.FC<{
   onOpen: (b: CustomerBooking) => void;
   onSettle: (b: CustomerBooking) => void;
 }> = ({ b, showDay, onOpen, onSettle }) => {
-  const cancelled = b.status === 'cancelled';
+  const muted = b.status === 'cancelled' || b.status === 'no_show';
   return (
     <li className="flex items-stretch border-b border-[var(--border-subtle)] last:border-b-0">
       <button
@@ -77,7 +77,7 @@ const Row: React.FC<{
       >
         <span
           className={`w-12 sm:w-16 shrink-0 text-sm font-semibold tabular-nums ${
-            cancelled ? 'text-[var(--text-muted)]' : 'text-[var(--text-primary)]'
+            muted ? 'text-[var(--text-muted)]' : 'text-[var(--text-primary)]'
           }`}
         >
           {showDay && <span className="block text-xs font-normal text-[var(--text-muted)]">{shortDate(b.date)}</span>}
@@ -86,7 +86,7 @@ const Row: React.FC<{
         <span className="min-w-0 flex-1">
           <span
             className={`block text-sm font-semibold truncate ${
-              cancelled ? 'text-[var(--text-muted)]' : 'text-[var(--text-primary)]'
+              muted ? 'text-[var(--text-muted)]' : 'text-[var(--text-primary)]'
             }`}
           >
             {b.clientName}
@@ -106,6 +106,11 @@ const Row: React.FC<{
           {formatNumber(b.price)}
           <span className="text-[11px] text-[var(--text-muted)] ms-1">تومان</span>
         </span>
+        {b.status === 'pending' && (
+          <Badge variant="warning" size="sm">
+            تأیید لازم
+          </Badge>
+        )}
         {b.status === 'confirmed' && (
           <Button variant="outline" size="sm" onClick={() => onSettle(b)}>
             تسویه
@@ -116,9 +121,14 @@ const Row: React.FC<{
             تسویه شد
           </Badge>
         )}
-        {cancelled && (
+        {b.status === 'cancelled' && (
           <Badge variant="neutral" size="sm">
             لغو شد
+          </Badge>
+        )}
+        {b.status === 'no_show' && (
+          <Badge variant="neutral" size="sm">
+            عدم مراجعه
           </Badge>
         )}
       </div>
@@ -150,16 +160,20 @@ export const TodayTab: React.FC<TodayTabProps> = ({
   );
   const later = useMemo(() => bookings.filter((b) => !isTodayLabel(b.date)), [bookings]);
 
-  const pending = today.filter((b) => b.status === 'confirmed');
+  const pending = today.filter((b) => b.status === 'pending');
+  const awaitingSettlement = today.filter((b) => b.status === 'confirmed');
   const done = today.filter((b) => b.status === 'completed');
-  const active = today.filter((b) => b.status !== 'cancelled');
+  const pendingCount = bookings.filter((b) => b.status === 'pending').length;
+  const awaitingSettlementCount = bookings.filter((b) => b.status === 'confirmed').length;
 
   const matches = (b: CustomerBooking) => {
     const okFilter =
       filter === 'all' ||
-      (filter === 'pending' && b.status === 'confirmed') ||
+      (filter === 'pending' && b.status === 'pending') ||
+      (filter === 'confirmed' && b.status === 'confirmed') ||
       (filter === 'done' && b.status === 'completed') ||
-      (filter === 'cancelled' && b.status === 'cancelled');
+      (filter === 'cancelled' && b.status === 'cancelled') ||
+      (filter === 'no_show' && b.status === 'no_show');
     const okText =
       !q ||
       b.clientName.toLowerCase().includes(q) ||
@@ -174,15 +188,19 @@ export const TodayTab: React.FC<TodayTabProps> = ({
 
   let finding: string;
   if (today.length === 0) finding = 'امروز نوبتی ثبت نشده است.';
-  else if (pending.length === 0) finding = 'همه‌ی نوبت‌های امروز تسویه یا لغو شده‌اند.';
-  else
-    finding = `${fa(pending.length)} نوبت منتظر تسویه است؛ اولین مورد ساعت ${pending[0].time} (${pending[0].clientName}).`;
+  else if (pending.length > 0)
+    finding = `${fa(pending.length)} نوبت نیازمند تأیید است؛ اولین مورد ساعت ${pending[0].time} (${pending[0].clientName}).`;
+  else if (awaitingSettlement.length > 0)
+    finding = `${fa(awaitingSettlement.length)} نوبت منتظر تسویه است؛ اولین مورد ساعت ${awaitingSettlement[0].time} (${awaitingSettlement[0].clientName}).`;
+  else finding = 'همه‌ی نوبت‌های امروز تعیین‌تکلیف شده‌اند.';
 
   const FILTERS: { id: Filter; label: string }[] = [
     { id: 'all', label: 'همه' },
-    { id: 'pending', label: pending.length ? `در انتظار ${fa(pending.length)}` : 'در انتظار' },
+    { id: 'pending', label: pendingCount ? `نیازمند تأیید ${fa(pendingCount)}` : 'نیازمند تأیید' },
+    { id: 'confirmed', label: awaitingSettlementCount ? `در انتظار تسویه ${fa(awaitingSettlementCount)}` : 'در انتظار تسویه' },
     { id: 'done', label: 'تسویه‌شده' },
     { id: 'cancelled', label: 'لغو شده' },
+    { id: 'no_show', label: 'عدم مراجعه' },
   ];
 
   return (
@@ -222,7 +240,7 @@ export const TodayTab: React.FC<TodayTabProps> = ({
         <Figure
           lead
           label="در انتظار تسویه"
-          value={stats ? formatNumber(stats.pendingCollectionRevenue) : formatNumber(sum(pending))}
+          value={stats ? formatNumber(stats.pendingCollectionRevenue) : formatNumber(sum(awaitingSettlement))}
           unit="تومان"
           className="col-span-2 sm:col-span-1"
         />
@@ -234,7 +252,7 @@ export const TodayTab: React.FC<TodayTabProps> = ({
         />
         <Figure
           label="نوبت‌های امروز"
-          value={fa(stats ? stats.todayAppointmentsCount : active.length)}
+          value={fa(stats ? stats.todayAppointmentsCount : today.length)}
           className="border-t sm:border-t-0 border-s border-[var(--border-subtle)]"
         />
       </div>
@@ -279,7 +297,7 @@ export const TodayTab: React.FC<TodayTabProps> = ({
       )}
 
       <div className="mt-4 space-y-6">
-        {bookings.length === 0 && (
+        {bookings.length === 0 && !loading && !error && (
           <EmptyState
             title="هنوز نوبتی ثبت نشده"
             description="نوبت‌های آنلاین مشتریان و نوبت‌های حضوری شما به ترتیب ساعت همین‌جا می‌آیند."
