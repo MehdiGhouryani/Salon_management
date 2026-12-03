@@ -9,7 +9,6 @@ import {
   assertNotPast,
   isValidHHMM,
   assertScheduleOpen,
-  assertStaffEligibleForService,
   filterEligibleStaff,
   effectiveWorkingHours,
   findBlockingException,
@@ -26,7 +25,7 @@ import {
 } from '../../utils/bookingTime.ts';
 import { salonRepository, type DbSalon } from '../../repositories/salonRepository.ts';
 import { serviceRepository, type DbService } from '../../repositories/serviceRepository.ts';
-import { staffRepository, type DbStaff } from '../../repositories/staffRepository.ts';
+import { staffRepository, type DbStaff, type DbStaffServiceMapping } from '../../repositories/staffRepository.ts';
 import { clientRepository } from '../../repositories/clientRepository.ts';
 import { appointmentRepository, type DbAppointment } from '../../repositories/appointmentRepository.ts';
 import { auditLogRepository } from '../../repositories/auditLogRepository.ts';
@@ -95,6 +94,19 @@ async function acquireLock(key: string): Promise<() => void> {
   return await mutex.acquire();
 }
 
+function effectiveServiceTerms(
+  service: DbService,
+  assignment?: DbStaffServiceMapping
+): { price: number; durationMinutes: number } {
+  const basePrice = typeof service.price === 'string' ? Number(service.price) : service.price;
+  const customPrice = assignment?.custom_price == null ? null : Number(assignment.custom_price);
+  const customDuration = assignment?.custom_duration_minutes ?? null;
+  return {
+    price: customPrice === null ? basePrice : customPrice,
+    durationMinutes: customDuration && customDuration > 0 ? customDuration : service.duration_minutes || 60,
+  };
+}
+
 function assertBookingTimeValidityPublic(bookingTime: string, endTime: string): void {
   if (!isValidHHMM(bookingTime) || !isValidHHMM(endTime)) {
     throw new BookingError('ساعت نوبت معتبر نیست. قالب صحیح: HH:MM (۲۴ ساعته).', 400, 'INVALID_BOOKING_TIME');
@@ -125,26 +137,22 @@ export const bookingService = {
       available: boolean;
       staffId?: string;
       staffName?: string;
+      durationMinutes?: number;
+      price?: number;
       conflictReason?: string;
     }>;
   }> {
-    // 1. Resolve Salon
     const salon = await salonRepository.findById(salonId);
     if (!salon || salon.status !== 'active') {
       throw new BookingError('سالن مورد نظر یافت نشد یا در وضعیت فعال نمی‌باشد.', 404, 'SALON_NOT_FOUND');
     }
 
-    // 2. Resolve Service
     const service = await serviceRepository.findById(serviceId);
     if (!service || service.salon_id !== salonId || !service.is_active) {
       throw new BookingError('خدمت مورد نظر در این سالن یافت نشد یا غیرفعال است.', 404, 'SERVICE_NOT_FOUND');
     }
 
-    const duration = service.duration_minutes || 60;
-    const price = typeof service.price === 'string' ? parseInt(service.price, 10) : service.price;
-
-    // 3. Canonical date resolution (Phase 06): Gregorian ISO or validated
-    // Jalali input — no silent fallbacks to "today" or Saturday anymore.
+    const baseTerms = effectiveServiceTerms(service);
     const parsedDay = parseBookingDateInput(dateStr);
     if (!parsedDay) {
       throw new BookingError(
@@ -157,16 +165,25 @@ export const bookingService = {
     const dayOfWeek = parsedDay.weekday;
     const dayName = IRANIAN_DAY_NAMES[dayOfWeek] || 'نامشخص';
 
-    const closedResponse = (reason: string) => ({
+    const closedResponse = (reason: string, terms = baseTerms) => ({
       isOpen: false,
       reason,
       date: canonicalDate,
       dayOfWeek,
       dayName,
-      serviceDurationMinutes: duration,
+      serviceDurationMinutes: terms.durationMinutes,
       serviceName: service.name,
-      servicePrice: price,
-      slots: [],
+      servicePrice: terms.price,
+      slots: [] as Array<{
+        time: string;
+        endTime: string;
+        available: boolean;
+        staffId?: string;
+        staffName?: string;
+        durationMinutes?: number;
+        price?: number;
+        conflictReason?: string;
+      }>,
     });
 
     const allStaff = await staffRepository.findBySalonId(salonId, true);
@@ -174,11 +191,9 @@ export const bookingService = {
       return closedResponse('هیچ متخصصی در حال حاضر در این سالن فعال نمی‌باشد.');
     }
 
-    // Staff-service eligibility (Phase 09): only specialists assigned to this
-    // service can appear in availability.
     let targetStaffList: DbStaff[];
     if (staffId && staffId !== 'any') {
-      const specificStaff = allStaff.find((s) => s.id === staffId);
+      const specificStaff = allStaff.find((member) => member.id === staffId);
       if (!specificStaff) {
         throw new BookingError('متخصص انتخاب شده یافت نشد.', 404, 'STAFF_NOT_FOUND');
       }
@@ -191,20 +206,33 @@ export const bookingService = {
       }
     }
 
-    // Shared rules engine context (Phase 09): identical schedule data to the
-    // creation paths.
-    const ctx = await resolveBookingScheduleContext(salonId, serviceId, canonicalDate);
+    const assignmentsByStaff = await staffRepository.getAssignedServicesForStaffIds(
+      targetStaffList.map((member) => member.id)
+    );
+    const termsByStaff = new Map<string, { price: number; durationMinutes: number }>();
+    for (const member of targetStaffList) {
+      const assignment = (assignmentsByStaff.get(member.id) ?? [])
+        .find((mapping) => mapping.service_id === serviceId);
+      if (assignment) termsByStaff.set(member.id, effectiveServiceTerms(service, assignment));
+    }
+    targetStaffList = targetStaffList.filter((member) => termsByStaff.has(member.id));
+    if (targetStaffList.length === 0) {
+      return closedResponse('هیچ متخصص واجد شرایطی برای این خدمت یافت نشد.');
+    }
 
-    // Fail-safe: missing working-hours configuration closes the day.
+    const responseTerms = targetStaffList.length === 1
+      ? termsByStaff.get(targetStaffList[0].id) || baseTerms
+      : baseTerms;
+
+    const ctx = await resolveBookingScheduleContext(salonId, serviceId, canonicalDate);
     const salonHours = effectiveWorkingHours(ctx);
     if ('unconfigured' in salonHours) {
-      return closedResponse('ساعات کاری این روز برای سالن تنظیم نشده است.');
+      return closedResponse('ساعات کاری این روز برای سالن تنظیم نشده است.', responseTerms);
     }
     if ('closed' in salonHours) {
-      return closedResponse(`سالن در روز ${dayName} تعطیل می‌باشد.`);
+      return closedResponse(`سالن در روز ${dayName} تعطیل می‌باشد.`, responseTerms);
     }
 
-    // Past slots for Tehran-today are not bookable and must not appear open.
     const todayIso = tehranTodayIso();
     const nowMinutes = rulesTimeToMinutes(
       new Intl.DateTimeFormat('en-GB', {
@@ -217,23 +245,20 @@ export const bookingService = {
 
     const dayStartMinutes = timeToMinutes(salonHours.start);
     const dayEndMinutes = timeToMinutes(salonHours.end);
-    const maxStartMinutes = dayEndMinutes - duration;
+    const shortestDuration = Math.min(
+      ...targetStaffList.map((member) => termsByStaff.get(member.id)!.durationMinutes)
+    );
+    const maxStartMinutes = dayEndMinutes - shortestDuration;
 
-    // Fetch all existing appointments for this salon and date
     const existingAppointments = await appointmentRepository.findBySalonId(salonId, {
       date: canonicalDate,
     });
-    const activeAppointments = existingAppointments.filter((a) => a.status !== 'cancelled');
-    // Index once by specialist instead of rescanning the full day roster for
-    // every candidate slot. This keeps the same appointment order and rules.
+    const activeAppointments = existingAppointments.filter((appointment) => appointment.status !== 'cancelled');
     const appointmentsByStaff = new Map<string, DbAppointment[]>();
     for (const appointment of activeAppointments) {
-      const staffAppointments = appointmentsByStaff.get(appointment.staff_id);
-      if (staffAppointments) {
-        staffAppointments.push(appointment);
-      } else {
-        appointmentsByStaff.set(appointment.staff_id, [appointment]);
-      }
+      const current = appointmentsByStaff.get(appointment.staff_id);
+      if (current) current.push(appointment);
+      else appointmentsByStaff.set(appointment.staff_id, [appointment]);
     }
 
     const resultSlots: Array<{
@@ -242,69 +267,69 @@ export const bookingService = {
       available: boolean;
       staffId?: string;
       staffName?: string;
+      durationMinutes?: number;
+      price?: number;
       conflictReason?: string;
     }> = [];
 
-    // Check slot step: 30 minutes
     const stepMinutes = 30;
-
     for (let current = dayStartMinutes; current <= maxStartMinutes; current += stepMinutes) {
       const slotStart = minutesToTime(current);
-      const slotEnd = addMinutesToTime(slotStart, duration);
-
-      // Past slot policy (Asia/Tehran)
       if (canonicalDate < todayIso || (canonicalDate === todayIso && current < nowMinutes)) {
         resultSlots.push({
           time: slotStart,
-          endTime: slotEnd,
+          endTime: addMinutesToTime(slotStart, baseTerms.durationMinutes),
           available: false,
           conflictReason: 'این زمان گذشته است',
         });
         continue;
       }
 
-      // Find an eligible staff member who is working and free for this interval
-      let freeStaff: DbStaff | null = null;
+      let selected: {
+        staff: DbStaff;
+        endTime: string;
+        terms: { price: number; durationMinutes: number };
+      } | null = null;
 
-      for (const staff of targetStaffList) {
-        // Staff-specific hours override salon hours; staff-specific exceptions
-        // and breaks block the interval.
-        const staffHours = effectiveWorkingHours(ctx, staff.id);
+      for (const member of targetStaffList) {
+        const terms = termsByStaff.get(member.id)!;
+        const slotEnd = addMinutesToTime(slotStart, terms.durationMinutes);
+        if (!isValidHHMM(slotEnd)) continue;
+
+        const staffHours = effectiveWorkingHours(ctx, member.id);
         if ('unconfigured' in staffHours || 'closed' in staffHours) continue;
         if (current < timeToMinutes(staffHours.start)) continue;
-        if (current + duration > timeToMinutes(staffHours.end)) continue;
-        if (findBlockingException(ctx, staff.id, slotStart, slotEnd)) continue;
+        if (current + terms.durationMinutes > timeToMinutes(staffHours.end)) continue;
+        if (findBlockingException(ctx, member.id, slotStart, slotEnd)) continue;
 
-        const staffAppts = appointmentsByStaff.get(staff.id) || [];
-        let hasConflict = false;
-
-        for (const appt of staffAppts) {
-          const apptEnd = appt.end_time || addMinutesToTime(appt.booking_time, 60);
-          if (doIntervalsOverlap(slotStart, slotEnd, appt.booking_time, apptEnd)) {
-            hasConflict = true;
-            break;
-          }
-        }
-
+        const staffAppointments = appointmentsByStaff.get(member.id) || [];
+        const hasConflict = staffAppointments.some((appointment) => {
+          const apptEnd = appointment.end_time || addMinutesToTime(appointment.booking_time, 60);
+          return doIntervalsOverlap(slotStart, slotEnd, appointment.booking_time, apptEnd);
+        });
         if (!hasConflict) {
-          freeStaff = staff;
-          break; // Found an available specialist for this slot
+          selected = { staff: member, endTime: slotEnd, terms };
+          break;
         }
       }
 
-      if (freeStaff) {
+      if (selected) {
         resultSlots.push({
           time: slotStart,
-          endTime: slotEnd,
+          endTime: selected.endTime,
           available: true,
-          staffId: freeStaff.id,
-          staffName: freeStaff.name,
+          staffId: selected.staff.id,
+          staffName: selected.staff.name,
+          durationMinutes: selected.terms.durationMinutes,
+          price: selected.terms.price,
         });
       } else {
         resultSlots.push({
           time: slotStart,
-          endTime: slotEnd,
+          endTime: addMinutesToTime(slotStart, baseTerms.durationMinutes),
           available: false,
+          durationMinutes: baseTerms.durationMinutes,
+          price: baseTerms.price,
           conflictReason: 'ظرفیت تکمیل است',
         });
       }
@@ -315,9 +340,9 @@ export const bookingService = {
       date: canonicalDate,
       dayOfWeek,
       dayName,
-      serviceDurationMinutes: duration,
+      serviceDurationMinutes: responseTerms.durationMinutes,
       serviceName: service.name,
-      servicePrice: price,
+      servicePrice: responseTerms.price,
       slots: resultSlots,
     };
   },
@@ -377,24 +402,13 @@ export const bookingService = {
       params.bookingDate
     );
     const service = ctx.service;
+    const baseTerms = effectiveServiceTerms(service);
 
-    // Authoritative duration and price from database/repo (NEVER trust client values)
-    const durationMinutes = service.duration_minutes || 60;
-    const price = typeof service.price === 'string' ? parseInt(service.price, 10) : service.price;
-    const endTime = addMinutesToTime(params.bookingTime, durationMinutes);
-
-    // Staff ownership first, then eligibility (Phase 09/10): a staff member
-    // of ANOTHER salon must yield 404 STAFF_NOT_FOUND, not an eligibility error.
-    if (params.staffId && params.staffId !== 'any') {
-      const staff = await staffRepository.findById(params.staffId);
-      if (!staff || staff.salon_id !== params.salonId || !staff.is_active) {
-        throw new BookingError('متخصص انتخاب شده در این سالن یافت نشد یا غیرفعال است.', 404, 'STAFF_NOT_FOUND');
-      }
-      await assertStaffEligibleForService(params.staffId, params.serviceId);
+    if (!isValidHHMM(params.bookingTime)) {
+      throw new BookingError('ساعت نوبت معتبر نیست. قالب صحیح: HH:MM (۲۴ ساعته).', 400, 'INVALID_BOOKING_TIME');
     }
+    assertNotPast(ctx.canonicalDate, params.bookingTime);
 
-    // Schedule rules: salon-level check first (fail-safe), staff-level hours
-    // and exceptions verified inside staff selection below.
     const salonHours = effectiveWorkingHours(ctx);
     if ('unconfigured' in salonHours) {
       throw new BookingError(
@@ -406,7 +420,7 @@ export const bookingService = {
     if ('closed' in salonHours) {
       throw new BookingError('سالن در این روز تعطیل است و امکان رزرو وجود ندارد.', 400, 'SALON_CLOSED');
     }
-    const salonException = findBlockingException(ctx, params.staffId && params.staffId !== 'any' ? params.staffId : undefined, params.bookingTime, endTime);
+    const salonException = findBlockingException(ctx);
     if (salonException) {
       throw new BookingError(
         `در این تاریخ امکان پذیرش نوبت وجود ندارد (${salonException.reason || 'تعطیلی یا مرخصی ثبت شده'}).`,
@@ -414,81 +428,120 @@ export const bookingService = {
         'SCHEDULE_EXCEPTION_BLOCKED'
       );
     }
-    assertNotPast(ctx.canonicalDate, params.bookingTime);
-    assertBookingTimeValidityPublic(params.bookingTime, endTime);
     const canonicalDate = ctx.canonicalDate;
 
     // 4. Concurrency Protection & Overlap Prevention Execution
     let selectedStaffId = params.staffId;
-
-    // Concurrency execution wrapper (handles both Postgres transaction and in-memory mutex)
     const executeAtomicBooking = async (client?: PoolClient): Promise<DbAppointment> => {
-      // If staffId is 'any' or omitted, select an available qualified specialist
-      if (!selectedStaffId || selectedStaffId === 'any') {
-        const staffList = await staffRepository.findBySalonId(params.salonId, true, client);
-        // Phase 09: only specialists assigned to this service are candidates,
-        // and their own working hours / exceptions must cover the interval.
-        // Batch service eligibility in the same transaction instead of
-        // issuing one staff_services query per specialist (N+1).
-        const serviceEligibleStaff = await filterEligibleStaff(staffList, params.serviceId, client);
-        const eligible: DbStaff[] = [];
-        for (const st of serviceEligibleStaff) {
-          const stHours = effectiveWorkingHours(ctx, st.id);
-          if ('unconfigured' in stHours || 'closed' in stHours) continue;
-          if (timeToMinutes(params.bookingTime) < timeToMinutes(stHours.start)) continue;
-          if (timeToMinutes(endTime) > timeToMinutes(stHours.end)) continue;
-          if (findBlockingException(ctx, st.id, params.bookingTime, endTime)) continue;
-          eligible.push(st);
-        }
+      let price = baseTerms.price;
+      let durationMinutes = baseTerms.durationMinutes;
+      let endTime = '';
 
-        let foundStaff: DbStaff | null = null;
-
-        for (const st of eligible) {
-          const isFree = await appointmentRepository.checkSlotOverlap(
-            params.salonId,
-            st.id,
-            canonicalDate,
-            params.bookingTime,
-            endTime,
-            undefined,
-            client
-          );
-          if (isFree) {
-            foundStaff = st;
-            break;
-          }
-        }
-
-        if (!foundStaff) {
-          throw new BookingError('در این زمان هیچ متخصصی خالی نمی‌باشد.', 409, 'SLOT_UNAVAILABLE');
-        }
-
-        selectedStaffId = foundStaff.id;
-      } else {
-        // Specific staff selected: lock and verify staff exists
-        const staff = await staffRepository.findById(selectedStaffId, client);
-        if (!staff || staff.salon_id !== params.salonId || !staff.is_active) {
+      let candidateStaff: DbStaff[];
+      if (selectedStaffId && selectedStaffId !== 'any') {
+        const selectedStaff = await staffRepository.findById(selectedStaffId, client);
+        if (!selectedStaff || selectedStaff.salon_id !== params.salonId || !selectedStaff.is_active) {
           throw new BookingError('متخصص انتخاب شده در این سالن یافت نشد یا غیرفعال است.', 404, 'STAFF_NOT_FOUND');
         }
+        candidateStaff = [selectedStaff];
+      } else {
+        candidateStaff = await staffRepository.findBySalonId(params.salonId, true, client);
+      }
 
-        // Check slot overlap strictly
+      const assignmentsByStaff = await staffRepository.getAssignedServicesForStaffIds(
+        candidateStaff.map((member) => member.id),
+        client
+      );
+      const eligibleStaff = candidateStaff.filter((member) =>
+        (assignmentsByStaff.get(member.id) ?? []).some((mapping) => mapping.service_id === params.serviceId)
+      );
+
+      if (selectedStaffId && selectedStaffId !== 'any' && eligibleStaff.length === 0) {
+        throw new BookingError(
+          'این خدمت برای متخصص انتخابی فعال نیست. لطفاً متخصص دیگری انتخاب کنید.',
+          400,
+          'STAFF_NOT_ELIGIBLE_FOR_SERVICE'
+        );
+      }
+      if (eligibleStaff.length === 0) {
+        throw new BookingError('در این زمان هیچ متخصص واجد شرایطی برای این خدمت یافت نشد.', 409, 'SLOT_UNAVAILABLE');
+      }
+
+      let foundStaff = false;
+      for (const member of eligibleStaff) {
+        const assignment = (assignmentsByStaff.get(member.id) ?? [])
+          .find((mapping) => mapping.service_id === params.serviceId);
+        const terms = effectiveServiceTerms(service, assignment);
+        const candidateEndTime = addMinutesToTime(params.bookingTime, terms.durationMinutes);
+
+        if (!isValidHHMM(candidateEndTime)) {
+          if (selectedStaffId && selectedStaffId !== 'any') {
+            throw new BookingError('مدت خدمت از محدوده ساعت معتبر بیشتر است.', 400, 'INVALID_BOOKING_TIME');
+          }
+          continue;
+        }
+
+        const staffHours = effectiveWorkingHours(ctx, member.id);
+        const exception = findBlockingException(ctx, member.id, params.bookingTime, candidateEndTime);
+        const withinHours = !('unconfigured' in staffHours) && !('closed' in staffHours) &&
+          timeToMinutes(params.bookingTime) >= timeToMinutes(staffHours.start) &&
+          timeToMinutes(candidateEndTime) <= timeToMinutes(staffHours.end);
+
+        if (selectedStaffId && selectedStaffId !== 'any') {
+          if (exception) {
+            throw new BookingError(
+              `در این تاریخ امکان پذیرش نوبت وجود ندارد (${exception.reason || 'تعطیلی یا مرخصی ثبت شده'}).`,
+              400,
+              'SCHEDULE_EXCEPTION_BLOCKED'
+            );
+          }
+          if ('unconfigured' in staffHours) {
+            throw new BookingError('ساعات کاری این روز برای سالن تنظیم نشده است.', 400, 'WORKING_HOURS_NOT_CONFIGURED');
+          }
+          if ('closed' in staffHours) {
+            throw new BookingError('سالن در این روز تعطیل است و امکان رزرو وجود ندارد.', 400, 'SALON_CLOSED');
+          }
+          if (!withinHours) {
+            throw new BookingError(
+              `زمان درخواستی خارج از ساعات کاری (${staffHours.start} الی ${staffHours.end}) می‌باشد.`,
+              400,
+              'OUTSIDE_WORKING_HOURS'
+            );
+          }
+        } else if (exception || !withinHours) {
+          continue;
+        }
+
         const isFree = await appointmentRepository.checkSlotOverlap(
           params.salonId,
-          selectedStaffId,
+          member.id,
           canonicalDate,
           params.bookingTime,
-          endTime,
+          candidateEndTime,
           undefined,
           client
         );
-
         if (!isFree) {
-          throw new BookingError(
-            'این بازه زمانی قبلاً رزرو شده است یا با نوبت دیگری تداخل دارد. لطفاً ساعت دیگری را انتخاب کنید.',
-            409,
-            'SLOT_ALREADY_TAKEN'
-          );
+          if (selectedStaffId && selectedStaffId !== 'any') {
+            throw new BookingError(
+              'این بازه زمانی قبلاً رزرو شده است یا با نوبت دیگری تداخل دارد. لطفاً ساعت دیگری را انتخاب کنید.',
+              409,
+              'SLOT_ALREADY_TAKEN'
+            );
+          }
+          continue;
         }
+
+        selectedStaffId = member.id;
+        price = terms.price;
+        durationMinutes = terms.durationMinutes;
+        endTime = candidateEndTime;
+        foundStaff = true;
+        break;
+      }
+
+      if (!foundStaff) {
+        throw new BookingError('در این زمان هیچ متخصصی خالی نمی‌باشد.', 409, 'SLOT_UNAVAILABLE');
       }
 
       // Check for exact duplicate client booking on same day and service to prevent double-clicks
@@ -646,24 +699,31 @@ export const bookingService = {
 
     const ctx = await resolveBookingScheduleContext(params.salonId, appt.service_id, params.newDate);
     const targetStaffId = params.newStaffId || appt.staff_id;
-
-    if (params.newStaffId && params.newStaffId !== appt.staff_id) {
-      const staff = await staffRepository.findById(params.newStaffId);
-      if (!staff || staff.salon_id !== params.salonId || !staff.is_active) {
-        throw new BookingError('متخصص انتخابی در این سالن یافت نشد یا غیرفعال است.', 404, 'STAFF_NOT_FOUND');
-      }
-      await assertStaffEligibleForService(params.newStaffId, appt.service_id);
-    }
-
     const service = ctx.service;
-    const duration = service.duration_minutes || 60;
-    const endTime = addMinutesToTime(params.newTime, duration);
-
-    assertBookingTimeValidityPublic(params.newTime, endTime);
-    assertNotPast(ctx.canonicalDate, params.newTime);
-    assertScheduleOpen(ctx, { staffId: targetStaffId, bookingTime: params.newTime, endTime });
+    const staffChanged = targetStaffId !== appt.staff_id;
 
     const moveAndAudit = async (txClient?: PoolClient): Promise<DbAppointment> => {
+      const targetStaff = await staffRepository.findById(targetStaffId, txClient);
+      if (!targetStaff || targetStaff.salon_id !== params.salonId || !targetStaff.is_active) {
+        throw new BookingError('متخصص انتخابی در این سالن یافت نشد یا غیرفعال است.', 404, 'STAFF_NOT_FOUND');
+      }
+
+      const assignments = await staffRepository.getAssignedServices(targetStaffId, txClient);
+      const assignment = assignments.find((mapping) => mapping.service_id === appt.service_id);
+      if (!assignment) {
+        throw new BookingError(
+          'این خدمت برای متخصص انتخابی فعال نیست. لطفاً متخصص دیگری انتخاب کنید.',
+          400,
+          'STAFF_NOT_ELIGIBLE_FOR_SERVICE'
+        );
+      }
+
+      const terms = effectiveServiceTerms(service, assignment);
+      const endTime = addMinutesToTime(params.newTime, terms.durationMinutes);
+      assertBookingTimeValidityPublic(params.newTime, endTime);
+      assertNotPast(ctx.canonicalDate, params.newTime);
+      assertScheduleOpen(ctx, { staffId: targetStaffId, bookingTime: params.newTime, endTime });
+
       const free = await appointmentRepository.checkSlotOverlap(
         params.salonId,
         targetStaffId,
@@ -686,7 +746,8 @@ export const bookingService = {
         params.actorName,
         params.actorUserId,
         txClient,
-        params.notes
+        params.notes,
+        staffChanged ? terms.price : undefined
       );
       if (!moved) {
         throw new BookingError('خطا در جابجایی نوبت.', 500, 'RESCHEDULE_FAILED');
@@ -707,6 +768,9 @@ export const bookingService = {
           oldTime: appt.booking_time,
           newDate: ctx.canonicalDate,
           newTime: params.newTime,
+          staffChanged,
+          ...(staffChanged ? { newPrice: terms.price } : {}),
+          durationMinutes: terms.durationMinutes,
         },
       }, txClient).catch(() => {});
 
@@ -715,9 +779,6 @@ export const bookingService = {
 
     if (isDatabaseConfigured()) {
       return await withTransaction(async (txClient) => {
-        // Same (salon, date) advisory lock scope as createBooking: the
-        // overlap check and the move are serialized against every other
-        // booking or reschedule for the same salon-day.
         await txClient.query(
           `SELECT pg_advisory_xact_lock(hashtextextended($1 || ':' || $2, 0))`,
           [params.salonId, ctx.canonicalDate]
@@ -726,8 +787,7 @@ export const bookingService = {
       });
     }
 
-    // In-memory dev path: mutex + overlap + move under the same scope.
-    const lockKey = `${params.salonId}:${params.newStaffId || 'any'}:${ctx.canonicalDate}`;
+    const lockKey = `${params.salonId}:${ctx.canonicalDate}`;
     const release = await acquireLock(lockKey);
     try {
       return await moveAndAudit();

@@ -33,6 +33,12 @@ salonStaffRouter.get('/staff', async (req: Request, res: Response): Promise<void
         ...member,
         assignedServicesCount: assigned.length,
         assignedServiceIds: assigned.map((mapping) => mapping.service_id),
+        assignedServices: assigned.map((mapping) => ({
+          serviceId: mapping.service_id,
+          customPrice: mapping.custom_price == null ? null : Number(mapping.custom_price),
+          customDurationMinutes: mapping.custom_duration_minutes,
+          isPrimary: mapping.is_primary,
+        })),
       };
     });
 
@@ -307,27 +313,94 @@ salonStaffRouter.put(
   async (req: Request, res: Response): Promise<void> => {
     const salonId = String(req.params.salonId);
     const staffId = String(req.params.staffId);
-    const { serviceIds } = req.body || {};
+    const body = req.body || {};
+    const { serviceIds, assignments } = body;
 
-    if (!Array.isArray(serviceIds)) {
+    if ((serviceIds === undefined) === (assignments === undefined)) {
       res.status(400).json({
-        error: 'INVALID_SERVICE_IDS',
-        message: 'فهرست خدمات باید به صورت آرایه ارسال شود.',
+        error: 'INVALID_SERVICE_ASSIGNMENTS',
+        message: 'فقط یکی از فهرست شناسه‌ها یا فهرست تخصیص‌های کامل را ارسال کنید.',
       });
       return;
     }
 
-    const normalizedIds = serviceIds.map((value: unknown) =>
-      typeof value === 'string' ? value.trim() : ''
-    );
-    if (normalizedIds.some((id: string) => !id)) {
-      res.status(400).json({
-        error: 'INVALID_SERVICE_IDS',
-        message: 'شناسه هر خدمت باید معتبر باشد.',
-      });
+    type OverrideValue = number | null | undefined;
+    type RequestedAssignment = {
+      serviceId: string;
+      customPrice: OverrideValue;
+      customDurationMinutes: OverrideValue;
+      isPrimary?: boolean;
+    };
+
+    const parseOverride = (value: unknown, minimum: number): { valid: boolean; value?: number | null } => {
+      if (value === undefined) return { valid: true, value: undefined };
+      if (value === null) return { valid: true, value: null };
+      if (typeof value === 'number') {
+        return Number.isSafeInteger(value) && value >= minimum
+          ? { valid: true, value }
+          : { valid: false };
+      }
+      if (typeof value !== 'string' || value.trim() === '' || !/^\d+$/.test(value.trim())) {
+        return { valid: false };
+      }
+      const parsed = Number(value.trim());
+      return Number.isSafeInteger(parsed) && parsed >= minimum
+        ? { valid: true, value: parsed }
+        : { valid: false };
+    };
+
+    let requestedAssignments: RequestedAssignment[] = [];
+    if (Array.isArray(assignments)) {
+      const seen = new Set<string>();
+      for (const item of assignments) {
+        if (!item || typeof item !== 'object' || Array.isArray(item)) {
+          res.status(400).json({ error: 'INVALID_SERVICE_ASSIGNMENTS', message: 'ساختار تخصیص خدمت معتبر نیست.' });
+          return;
+        }
+        const rawId = (item as Record<string, unknown>).serviceId;
+        const normalizedId = typeof rawId === 'string' ? rawId.trim() : '';
+        if (!normalizedId || seen.has(normalizedId)) {
+          res.status(400).json({ error: 'INVALID_SERVICE_ASSIGNMENTS', message: 'شناسه خدمات باید معتبر و یکتا باشد.' });
+          return;
+        }
+        seen.add(normalizedId);
+
+        const raw = item as Record<string, unknown>;
+        const price = parseOverride(raw.customPrice, 0);
+        const duration = parseOverride(raw.customDurationMinutes, 1);
+        if (!price.valid || !duration.valid || (raw.isPrimary !== undefined && typeof raw.isPrimary !== 'boolean')) {
+          res.status(400).json({
+            error: 'INVALID_SERVICE_OVERRIDE',
+            message: 'قیمت اختصاصی باید عدد صحیح صفر یا بیشتر و مدت اختصاصی باید عدد صحیح بزرگ‌تر از صفر باشد.',
+          });
+          return;
+        }
+        requestedAssignments.push({
+          serviceId: normalizedId,
+          customPrice: price.value,
+          customDurationMinutes: duration.value,
+          ...(raw.isPrimary !== undefined ? { isPrimary: raw.isPrimary as boolean } : {}),
+        });
+      }
+    } else if (Array.isArray(serviceIds)) {
+      const seen = new Set<string>();
+      for (const value of serviceIds) {
+        const normalizedId = typeof value === 'string' ? value.trim() : '';
+        if (!normalizedId || seen.has(normalizedId)) {
+          res.status(400).json({ error: 'INVALID_SERVICE_IDS', message: 'شناسه هر خدمت باید معتبر و یکتا باشد.' });
+          return;
+        }
+        seen.add(normalizedId);
+        requestedAssignments.push({
+          serviceId: normalizedId,
+          customPrice: undefined,
+          customDurationMinutes: undefined,
+        });
+      }
+    } else {
+      res.status(400).json({ error: 'INVALID_SERVICE_IDS', message: 'فهرست خدمات باید به صورت آرایه ارسال شود.' });
       return;
     }
-    const uniqueIds = Array.from(new Set(normalizedIds));
 
     try {
       const staff = await staffRepository.findById(staffId);
@@ -339,8 +412,9 @@ salonStaffRouter.put(
         return;
       }
 
-      const servicesInSalon = await serviceRepository.findByIdsForSalon(salonId, uniqueIds);
-      if (servicesInSalon.length !== uniqueIds.length) {
+      const requestedIds = requestedAssignments.map((assignment) => assignment.serviceId);
+      const servicesInSalon = await serviceRepository.findByIdsForSalon(salonId, requestedIds);
+      if (servicesInSalon.length !== requestedIds.length) {
         res.status(404).json({
           error: 'SERVICE_NOT_FOUND',
           message: 'یک یا چند خدمت در فهرست خدمات همین سالن یافت نشد.',
@@ -350,31 +424,57 @@ salonStaffRouter.put(
 
       await withTransaction(async (client) => {
         const currentAssignments = await staffRepository.getAssignedServices(staffId, client);
-        const desired = new Set(uniqueIds);
+        const currentByServiceId = new Map(
+          currentAssignments.map((assignment) => [assignment.service_id, assignment])
+        );
+        const desiredIds = new Set(requestedIds);
 
-        for (const assignment of currentAssignments) {
-          if (!desired.has(assignment.service_id)) {
-            await staffRepository.removeServiceAssignment(staffId, assignment.service_id, client);
+        for (const current of currentAssignments) {
+          if (!desiredIds.has(current.service_id)) {
+            await staffRepository.removeServiceAssignment(staffId, current.service_id, client);
           }
         }
 
-        const currentServiceIds = new Set(currentAssignments.map((assignment) => assignment.service_id));
-        for (const requestedId of uniqueIds) {
-          if (!currentServiceIds.has(requestedId)) {
-            await staffRepository.assignService(staffId, requestedId, null, null, false, client);
-          }
+        for (const requested of requestedAssignments) {
+          const existing = currentByServiceId.get(requested.serviceId);
+          const customPrice = requested.customPrice === undefined
+            ? (existing?.custom_price == null ? null : Number(existing.custom_price))
+            : requested.customPrice;
+          const customDuration = requested.customDurationMinutes === undefined
+            ? existing?.custom_duration_minutes ?? null
+            : requested.customDurationMinutes;
+          const isPrimary = requested.isPrimary === undefined
+            ? existing?.is_primary ?? false
+            : requested.isPrimary;
+
+          await staffRepository.assignService(
+            staffId,
+            requested.serviceId,
+            customPrice,
+            customDuration,
+            isPrimary,
+            client
+          );
         }
 
         await auditLogRepository.create({
           actor: req.user?.full_name || 'مدیر سالن',
           actorRole: req.user?.platform_role || 'salon_manager',
-          action: 'بروزرسانی فهرست خدمات متخصص',
-          target: 'Staff:' + staffId,
+          action: 'بروزرسانی خدمات و تعرفه اختصاصی متخصص',
+          target: `Staff:${staffId}`,
           ipAddress: extractClientIp(req),
           userAgent: String(req.headers['user-agent'] || 'Unknown'),
           severity: 'info',
           category: 'business',
-          details: { salonId, staffId, serviceIds: uniqueIds },
+          details: {
+            salonId,
+            staffId,
+            assignments: requestedAssignments.map((assignment) => ({
+              serviceId: assignment.serviceId,
+              customPrice: assignment.customPrice,
+              customDurationMinutes: assignment.customDurationMinutes,
+            })),
+          },
         }, client);
       });
 
@@ -383,7 +483,12 @@ salonStaffRouter.put(
         success: true,
         message: 'فهرست خدمات متخصص با موفقیت بروزرسانی شد.',
         assignedServiceIds: assignedServices.map((assignment) => assignment.service_id),
-        assignedServices,
+        assignedServices: assignedServices.map((assignment) => ({
+          serviceId: assignment.service_id,
+          customPrice: assignment.custom_price == null ? null : Number(assignment.custom_price),
+          customDurationMinutes: assignment.custom_duration_minutes,
+          isPrimary: assignment.is_primary,
+        })),
       });
     } catch (err: any) {
       const statusCode = typeof err?.statusCode === 'number' ? err.statusCode : 500;

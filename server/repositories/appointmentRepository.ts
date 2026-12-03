@@ -797,7 +797,8 @@ export const appointmentRepository = {
     changedByName?: string,
     changedByUserId?: string,
     client?: PoolClient,
-    notes?: string | null
+    notes?: string | null,
+    newPrice?: number
   ): Promise<DbAppointment | null> {
     if (!isDatabaseConfigured()) {
       const existing = inMemoryAppointments.get(id);
@@ -811,6 +812,7 @@ export const appointmentRepository = {
       existing.booking_time = newTime;
       existing.end_time = newEndTime;
       if (newStaffId) existing.staff_id = newStaffId;
+      if (newPrice !== undefined) existing.price = newPrice;
       if (notes !== undefined) existing.notes = notes;
       existing.updated_at = new Date();
       return existing;
@@ -839,7 +841,7 @@ export const appointmentRepository = {
              updated_at = NOW()
          WHERE id = $5
          RETURNING *`,
-        [newDate, newTime, newEndTime, targetStaffId, id, canonicalNewDate.canonical, notes !== undefined, notes ?? null],
+        [newDate, newTime, newEndTime, targetStaffId, id, canonicalNewDate.canonical, notes !== undefined, notes ?? null, newPrice !== undefined, newPrice ?? null],
         txClient
       );
 
