@@ -241,16 +241,31 @@ salonStaffRouter.post(
       }
 
       await withTransaction(async (client) => {
+        const currentAssignments = await staffRepository.getAssignedServices(staffId, client);
+        const currentByServiceId = new Map(
+          currentAssignments.map((assignment) => [assignment.service_id, assignment])
+        );
+
         for (const requestedId of uniqueIds) {
-          await staffRepository.assignService(
-            staffId,
-            requestedId,
-            singleServiceOptions ? parsedCustomPrice : undefined,
-            singleServiceOptions ? parsedCustomDuration : undefined,
-            singleServiceOptions && isPrimary === true,
-            client
-          );
+          const existing = currentByServiceId.get(requestedId);
+          if (!singleServiceOptions && existing) continue;
+
+          if (singleServiceOptions) {
+            // Omitted override fields mean "leave unchanged"; explicit null clears
+            // an override. This prevents a partial update from erasing other fields.
+            await staffRepository.assignService(
+              staffId,
+              requestedId,
+              customPrice === undefined ? existing?.custom_price ?? null : parsedCustomPrice,
+              customDuration === undefined ? existing?.custom_duration_minutes ?? null : parsedCustomDuration,
+              isPrimary === undefined ? existing?.is_primary ?? false : isPrimary === true,
+              client
+            );
+          } else if (!existing) {
+            await staffRepository.assignService(staffId, requestedId, null, null, false, client);
+          }
         }
+
         await auditLogRepository.create({
           actor: req.user?.full_name || 'مدیر سالن',
           actorRole: req.user?.platform_role || 'salon_manager',
@@ -341,8 +356,11 @@ salonStaffRouter.put(
           }
         }
 
+        const currentServiceIds = new Set(currentAssignments.map((assignment) => assignment.service_id));
         for (const requestedId of uniqueIds) {
-          await staffRepository.assignService(staffId, requestedId, undefined, undefined, false, client);
+          if (!currentServiceIds.has(requestedId)) {
+            await staffRepository.assignService(staffId, requestedId, null, null, false, client);
+          }
         }
 
         await auditLogRepository.create({
