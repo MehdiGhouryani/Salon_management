@@ -27,6 +27,7 @@
 | `src/types/admin.ts` | Central TypeScript interfaces & enums | Evolve with strict API response contracts and DB schema types |
 | `src/index.css` | Tailwind v4 import, custom theme variables, scrollbar styling | Centralized design tokens |
 | `src/utils/formatters.ts` | Persian numbers, currency, date, and masking utilities | Retain & expand for ISO-8601 to Jalali conversion |
+| `src/utils/salonUrl.ts` | Canonical `/salon/:slug` URL/path builder used by share links, SEO and QR | Keep one source of truth for public salon URLs |
 
 ---
 
@@ -48,7 +49,7 @@
 | `src/components/customer/BookingReceiptModal.tsx` | Digital booking receipt & QR modal | Connect to verified booking confirmation |
 | `src/components/customer/CustomerSiteDrawer.tsx` | Mobile side drawer for salon info and active booking lookup | Retain responsive drawer behavior |
 | `src/components/customer/MyBookingsDrawer.tsx` | Client active/past booking history drawer | Reads authenticated customer booking history from the public booking API |
-| `src/components/common/SalonQrModal.tsx` | Salon QR code display for quick scanning | Retain |
+| `src/components/common/SalonQrModal.tsx` | Real QR image encoding the canonical public salon URL, plus copy/share/download actions | External QRServer image endpoint; consider self-hosting for independence |
 
 ---
 
@@ -56,7 +57,7 @@
 
 | File | Purpose | Roadmap Role |
 | :--- | :--- | :--- |
-| `src/components/views/SalonAppView.tsx` | All-in-one salon operations app: daily cashflow, queue, bottom sheets, showcase editing, and plan upgrade | Salon identity verified by server membership; operational workflows use useSalonOps and /api/salon/:salonId/* |
+| `src/components/views/SalonAppView.tsx` | Salon operations shell, daily queue, bottom sheets, showcase editing and plan upgrade | Salon identity and durable preferences use tenant-scoped APIs; public-booking policy is enforced server-side |
 
 ---
 
@@ -93,7 +94,7 @@
 | `src/components/views/UsersViewModals.tsx` | Mobile user action sheet and role-edit modal | Presentational child; user selection, status/role API calls, and modal state remain in UsersView |
 | `src/components/views/UsersView.tsx` | User list, role management, 2FA toggle | Server-backed /api/admin/users with audited role/status changes |
 | `src/components/views/SubscriptionsView.tsx` | Plan tiers, pricing, B2B payment history | Reads /api/admin/subscriptions/overview and payment ledger data |
-| `src/components/views/MessagesView.tsx` | SMS dispatch queue, retry failed messages, message templates | Current queue, delivery and template content is sample/demo; live bulk dispatch API is unfinished |
+| `src/components/views/MessagesView.tsx` | SMS campaign queue and dispatch controls | Production uses persisted campaigns and manual 10-recipient batches; automatic worker and operational template editing remain unfinished |
 | `src/components/views/OperationsView.tsx` | System metrics, Redis cache flush, diagnostic checks | Production reads `/api/admin/operations/metrics` for real process/system memory, uptime, load average and DB health; CPU percentage, Redis, WebSocket and live logs remain unimplemented |
 | `src/components/views/SecurityView.tsx` | Audit logs, active session termination, IP firewall blacklist | Audit logs and authenticated-account sessions are real; global firewall/session APIs are unfinished |
 | `src/components/views/SettingsView.tsx` | Supported Kavenegar/Zarinpal provider settings are entered by super-admin and encrypted server-side |

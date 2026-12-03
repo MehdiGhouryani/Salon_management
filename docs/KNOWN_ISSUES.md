@@ -92,16 +92,19 @@ and operator prerequisites are listed in the final section.
 | **ISSUE-ARCH-03** False success feedback on infrastructure ops | **REMEDIATED** | Health probes are real (`/api/health/ready` DB probe); simulated ops labeled; fail-closed DB errors (503) |
 | **ISSUE-UX-01** Floating switcher on ultra-small displays | **REMEDIATED** | Persona switch moved into the environment strip (UI track); overflow asserted at 360px in E2E |
 
-## Current implementation updates (verified 2026-12-01)
+## Current implementation updates (verified 2026-12-03)
 
-The following fixes were added after the historical Phase 18 ledger and verified on
-`main` by [CI Run 46611633274](https://github.com/MehdiGhouryani/Salon_management/actions/runs/46611633274):
+The following updates are now on `main`. The implementation checkpoint
+[CI Run 47093663587](https://github.com/MehdiGhouryani/Salon_management/actions/runs/47093663587)
+passed all five jobs on commit `4e2c5b0`; a direct-share-link E2E regression has since been added on the current main tip and is under a fresh CI run:
 
 - Salon dashboard metrics are mapped from the server's nested `metrics` object; the daily list consumes the complete target-day set and the bounded next-10 queue. Collected and pending collection revenue are displayed separately.
 - Appointment search by client name, phone or tracking code is applied in the repository before `LIMIT/OFFSET`; the count query uses the same filters.
 - Staff-service assignment validates both entities belong to the same salon, bulk changes and their audit record share a transaction, and the staff roster loads service mappings in one batch query.
 - Daily theoretical capacity uses each active specialist's effective schedule (staff-specific hours override salon-wide hours); the 60-minute slot estimate is calculated per specialist, with no fallback capacity when the active roster is empty.
-- Latest verification: all five CI jobs passed; the run executed 36 PostgreSQL-backed tests and 18 browser E2E tests.
+- Salon online-booking and SMS-notification preferences persist in PostgreSQL (migration 015); disabling online booking is enforced by the availability and public-booking APIs, not only by hiding website buttons.
+- Salon share links, SEO canonical links and QR use one `/salon/:slug` route. The former fake QR-like graphic was replaced with a QR image encoding the actual public URL; QR image generation currently depends on QRServer and an internet connection.
+- Latest fully verified code checkpoint: all five CI jobs passed, including 40 real-PostgreSQL tests. A direct `/salon/kazhal` browser regression was added after that checkpoint and is being re-verified.
 
 ## Current open items (reviewed 2026-12-01)
 
@@ -109,13 +112,15 @@ The following fixes were added after the historical Phase 18 ledger and verified
 | :--- | :--- |
 | Live Kavenegar SMS delivery | **NOT VERIFIED** — requires an operator account, valid API key, approved template and credit; production fails closed without a working provider. |
 | Zarinpal provider verification | **IMPLEMENTED IN CODE, NOT VERIFIED WITH AN OPERATOR ACCOUNT** — request, verify, callback and payment-ledger paths exist; complete a sandbox/live round trip with operator credentials before accepting real payments. |
-| Bulk SMS dispatch, retries and template administration | **NOT IMPLEMENTED AS LIVE OPERATIONS** — MessagesView still displays sample queue/report/template data and disables operational mutations outside Demo mode. |
+| Bulk SMS dispatch, retries and template administration | **PARTIALLY IMPLEMENTED** — PostgreSQL campaigns/recipients, campaign creation, manual batches of 10 and retry for eligible failed recipients exist. No automatic worker/scheduler exists; production template editing and confirmed carrier-delivery reporting are not complete. Kavenegar credentials are required for live sends. |
 | Infrastructure telemetry | **PARTIAL** — `/api/admin/operations/metrics` returns real process uptime/RSS/Heap, system memory/load average and DB readiness/latency. OverviewView uses real platform counts, total appointments, current-month confirmed/completed booking revenue and active staff aggregates. SMS delivery and ticket summaries still lack aggregate APIs. CPU percentage, Redis, WebSocket counts, SMS queue metrics and live logs are not implemented; Demo-only sample data stays hidden in Production. |
 | Platform-wide firewall and session administration | **NOT IMPLEMENTED** — SecurityView reads audit events and manages sessions of the authenticated account; no platform-wide IP blacklist/global-session API exists. |
 | Screen-reader and physical-device accessibility | **NOT TESTED MANUALLY** — automated axe/contrast and responsive checks exist; NVDA/VoiceOver and physical devices remain release prerequisites. |
 | Docker image and container startup | **NOT VERIFIED** — the production dependency tree and server boot have prior evidence, but a complete Docker build/container smoke test remains required. |
 | Staging and production deployment | **NOT DEPLOYED** — managed PostgreSQL, hosting, domain/TLS, provider credentials, backup/restore verification and staging smoke test are operator actions. |
 | picomatch build-toolchain advisory | **ACCEPTED P3 RISK, DEV TOOLCHAIN ONLY** — tracked in the Phase 19 analysis; re-check the upstream advisory and dependency tree during a future dependency audit. |
+
+**QR delivery dependency:** QR images are generated by an external service from the public salon URL only. The URL contains no customer or staff PII, but the image endpoint needs internet and is a third-party availability dependency; consider a self-hosted QR library before a deployment that must operate independently of that service.
 
 The API rate limiter is not an open “in-memory only” gap: PostgreSQL-backed
 rate-limit buckets were implemented in migration 006. The in-memory Map is only
