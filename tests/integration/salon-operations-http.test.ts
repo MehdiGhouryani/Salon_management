@@ -255,6 +255,62 @@ describe('Service assignments (Phase 10, integration)', () => {
     }
   });
 
+  it('preserves existing staff service overrides when bulk assignments are synced', async () => {
+    const { staffRepository } = await import('../../server/repositories/staffRepository.ts');
+    const before = await staffRepository.getAssignedServices('stf-101');
+
+    try {
+      await staffRepository.assignService('stf-101', 'srv-101', 2750000, 195, true);
+
+      const desiredIds = Array.from(new Set([...before.map((mapping) => mapping.service_id), 'srv-102']));
+      const replace = await fetch(`${baseUrl}/api/salon/sal-101/staff/stf-101/services`, {
+        method: 'PUT',
+        headers: authHeaders(ownerToken),
+        body: JSON.stringify({ serviceIds: desiredIds }),
+      });
+      expect(replace.status).toBe(200);
+
+      let assignments = await staffRepository.getAssignedServices('stf-101');
+      let customized = assignments.find((mapping) => mapping.service_id === 'srv-101');
+      expect(customized).toBeTruthy();
+      expect(Number(customized?.custom_price)).toBe(2750000);
+      expect(customized?.custom_duration_minutes).toBe(195);
+      expect(customized?.is_primary).toBe(true);
+
+      // The bulk POST endpoint is additive too; adding another service must
+      // not clear overrides on a service that is already assigned.
+      const add = await fetch(`${baseUrl}/api/salon/sal-101/staff/stf-101/services`, {
+        method: 'POST',
+        headers: authHeaders(ownerToken),
+        body: JSON.stringify({ serviceIds: ['srv-101', 'srv-104'] }),
+      });
+      expect(add.status).toBe(200);
+
+      assignments = await staffRepository.getAssignedServices('stf-101');
+      customized = assignments.find((mapping) => mapping.service_id === 'srv-101');
+      expect(Number(customized?.custom_price)).toBe(2750000);
+      expect(customized?.custom_duration_minutes).toBe(195);
+      expect(customized?.is_primary).toBe(true);
+      expect(assignments.map((mapping) => mapping.service_id)).toEqual(
+        expect.arrayContaining(['srv-101', 'srv-102', 'srv-104'])
+      );
+    } finally {
+      const current = await staffRepository.getAssignedServices('stf-101');
+      for (const assignment of current) {
+        await staffRepository.removeServiceAssignment('stf-101', assignment.service_id);
+      }
+      for (const assignment of before) {
+        await staffRepository.assignService(
+          'stf-101',
+          assignment.service_id,
+          assignment.custom_price == null ? null : Number(assignment.custom_price),
+          assignment.custom_duration_minutes,
+          assignment.is_primary
+        );
+      }
+    }
+  });
+
   it('rejects a mixed valid/foreign-salon service set without partial assignment', async () => {
     const { serviceRepository } = await import('../../server/repositories/serviceRepository.ts');
     const { staffRepository } = await import('../../server/repositories/staffRepository.ts');
