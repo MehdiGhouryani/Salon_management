@@ -144,7 +144,6 @@ describe('Booking creation & authoritative pricing (unit, in-memory)', () => {
         clientPhone: '09127770005',
         ipAddress: '127.0.0.1',
         userAgent: 'specialist-terms-unit-test',
-        price: 1,
       });
       expect(created.appointment.price).toBe(745000);
       expect(created.appointment.end_time).toBe('11:45');
