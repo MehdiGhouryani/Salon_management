@@ -6,7 +6,7 @@ import {
   shortDate,
   toLatinDigits,
 } from '../../src/utils/formatters.ts';
-import { SLOTS, timeToMinutes } from '../../src/utils/booking.ts';
+import { SLOTS, timeToMinutes, todayLabelFa } from '../../src/utils/booking.ts';
 import { getSalonPublicPath, getSalonPublicUrl } from '../../src/utils/salonUrl.ts';
 import { copyTextToClipboard } from '../../src/utils/clipboard.ts';
 
@@ -31,6 +31,11 @@ describe('shared Persian front-end utilities', () => {
     expect(shortDate('۱۴۰۵-۰۸-۲۸')).toBe('۱۴۰۵-۰۸-۲۸');
   });
 
+  it('formats the appointment heading in Tehran time across the UTC date boundary', () => {
+    const shortlyAfterTehranMidnight = new Date('2026-12-02T20:45:00.000Z');
+    expect(todayLabelFa(shortlyAfterTehranMidnight)).toBe('پنجشنبه ۱۲ آذر');
+  });
+
   it('builds one canonical public URL for salon pages and safely encodes slugs', () => {
     expect(getSalonPublicPath('gisara')).toBe('/salon/gisara');
     expect(getSalonPublicUrl('gisara')).toBe('https://nobatara.ir/salon/gisara');
@@ -42,6 +47,7 @@ describe('shared Persian front-end utilities', () => {
     expect(timeToMinutes('۱۱:۳۰')).toBe(690);
     expect(SLOTS).toContain('۱۱:۳۰');
   });
+
   it('reports clipboard success only after the browser accepts the write', async () => {
     const copied: string[] = [];
     const result = await copyTextToClipboard('  https://nobatara.ir/salon/gisara  ', {
@@ -59,5 +65,4 @@ describe('shared Persian front-end utilities', () => {
     })).resolves.toBe(false);
     await expect(copyTextToClipboard('   ', null)).resolves.toBe(false);
   });
-
 });
