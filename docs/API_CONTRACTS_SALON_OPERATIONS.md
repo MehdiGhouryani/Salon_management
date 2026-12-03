@@ -32,9 +32,11 @@ Business status changes (`active/suspended/...`) are super-admin only
 | Method | Path | Permission | Notes |
 |---|---|---|---|
 | GET | `/services` | membership | `?includeInactive=true` |
-| POST | `/services` | `manage_services` | name/category/price≥0/duration>0/description/isActive |
-| PATCH | `/services/:serviceId` | `manage_services` | partial update + archive via `isActive:false` |
+| POST | `/services` | `manage_services` | name/category/price≥0/duration>0/description/isActive; price is a safe integer, duration defaults to 60 and must be a positive safe integer; malformed values return 400 |
+| PATCH | `/services/:serviceId` | `manage_services` | validated partial update; integer price ≥0, positive integer duration, bounded text fields and boolean `isActive`; malformed values return 400 |
 | DELETE | `/services/:serviceId` | `manage_services` | soft-deactivate (preserves appointment history) |
+
+Service input validation is enforced by the API as well as the form: `price` must be a non-negative safe integer (zero is allowed), `durationMinutes` must be a positive safe integer (default `60` on create), and text/boolean fields must have the expected type and fit the database column lengths. Invalid input is rejected with HTTP `400` before a write; `PATCH` does not persist partial changes when any supplied field is invalid.
 
 ## 3. Staff
 
