@@ -15,7 +15,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../api/client';
 import type { CustomerBooking } from '../types/admin';
-import type { SalonServiceItem, SalonStaffItem } from '../mock/salonDirectoryData';
+import type { SalonServiceItem, SalonStaffItem, SalonStaffServiceAssignment } from '../mock/salonDirectoryData';
 
 export interface SalonProfile {
   id: string;
@@ -199,6 +199,16 @@ export function useSalonOps(salonId: string, enabled: boolean) {
           avatar: st.avatar_url || st.avatarUrl || '',
           isActive: Boolean(st.is_active ?? st.isActive ?? true),
           assignedServiceIds: Array.isArray(st.assignedServiceIds) ? st.assignedServiceIds : [],
+          assignedServices: Array.isArray(st.assignedServices)
+            ? st.assignedServices.map((assignment: SalonStaffServiceAssignment) => ({
+                serviceId: assignment.serviceId,
+                customPrice: assignment.customPrice == null ? null : Number(assignment.customPrice),
+                customDurationMinutes: assignment.customDurationMinutes == null
+                  ? null
+                  : Number(assignment.customDurationMinutes),
+                isPrimary: Boolean(assignment.isPrimary),
+              }))
+            : [],
         }))
       );
       setWorkingHours(hoursRes.workingHours || []);
@@ -477,9 +487,17 @@ export function useSalonOps(salonId: string, enabled: boolean) {
   );
 
   const saveStaffServices = useCallback(
-    async (staffId: string, serviceIds: string[]): Promise<boolean> => {
+    async (
+      staffId: string,
+      assignments: Array<{
+        serviceId: string;
+        customPrice: number | null;
+        customDurationMinutes: number | null;
+        isPrimary: boolean;
+      }>
+    ): Promise<boolean> => {
       try {
-        await api.put(`/api/salon/${salonId}/staff/${staffId}/services`, { serviceIds });
+        await api.put(`/api/salon/${salonId}/staff/${staffId}/services`, { assignments });
         await loadCore();
         return true;
       } catch (err) {

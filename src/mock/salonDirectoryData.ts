@@ -10,6 +10,13 @@ export interface SalonServiceItem {
   isActive?: boolean;
 }
 
+export interface SalonStaffServiceAssignment {
+  serviceId: string;
+  customPrice: number | null;
+  customDurationMinutes: number | null;
+  isPrimary: boolean;
+}
+
 export interface SalonStaffItem {
   id: string;
   name: string;
@@ -20,6 +27,7 @@ export interface SalonStaffItem {
   phone?: string;
   isActive?: boolean;
   assignedServiceIds?: string[];
+  assignedServices?: SalonStaffServiceAssignment[];
 }
 
 export interface DetailedSalonData {

@@ -23,6 +23,7 @@ type StaffDraft = {
   specialty: string;
   isActive: boolean;
   assignedServiceIds: string[];
+  serviceOverrides: Record<string, { customPrice: string; customDurationMinutes: string; isPrimary: boolean }>;
 };
 
 interface ServicesTabProps {
@@ -36,7 +37,15 @@ interface ServicesTabProps {
     payload: Record<string, unknown>,
     staffId?: string
   ) => Promise<{ ok: boolean; staffId?: string }>;
-  onSaveStaffServices: (staffId: string, serviceIds: string[]) => Promise<boolean>;
+  onSaveStaffServices: (
+    staffId: string,
+    assignments: Array<{
+      serviceId: string;
+      customPrice: number | null;
+      customDurationMinutes: number | null;
+      isPrimary: boolean;
+    }>
+  ) => Promise<boolean>;
 }
 
 const SERVICE_CATEGORIES: Array<{ value: SalonServiceItem['category']; label: string }> = [
@@ -87,6 +96,18 @@ function staffDraftFrom(member?: SalonStaffItem): StaffDraft {
     specialty: member?.specialty || '',
     isActive: isActive(member || {}),
     assignedServiceIds: [...(member?.assignedServiceIds || [])],
+    serviceOverrides: Object.fromEntries(
+      (member?.assignedServices || []).map((assignment) => [
+        assignment.serviceId,
+        {
+          customPrice: assignment.customPrice == null ? '' : String(assignment.customPrice),
+          customDurationMinutes: assignment.customDurationMinutes == null
+            ? ''
+            : String(assignment.customDurationMinutes),
+          isPrimary: Boolean(assignment.isPrimary),
+        },
+      ])
+    ),
   };
 }
 
@@ -195,10 +216,36 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
         return;
       }
 
-      const assignmentsSaved = await onSaveStaffServices(
-        saved.staffId,
-        staffDraft.assignedServiceIds
-      );
+      const assignments = [];
+      for (const serviceId of staffDraft.assignedServiceIds) {
+        const override = staffDraft.serviceOverrides[serviceId] || {
+          customPrice: '',
+          customDurationMinutes: '',
+          isPrimary: false,
+        };
+        const priceText = toLatinDigits(override.customPrice.trim());
+        const durationText = toLatinDigits(override.customDurationMinutes.trim());
+        const customPrice = priceText === '' ? null : Number(priceText);
+        const customDurationMinutes = durationText === '' ? null : Number(durationText);
+
+        if (customPrice !== null && (!Number.isSafeInteger(customPrice) || customPrice < 0)) {
+          setFormError('قیمت اختصاصی باید یک عدد صحیح صفر یا بیشتر باشد.');
+          return;
+        }
+        if (customDurationMinutes !== null && (!Number.isSafeInteger(customDurationMinutes) || customDurationMinutes <= 0)) {
+          setFormError('مدت اختصاصی باید یک عدد صحیح بزرگ‌تر از صفر باشد.');
+          return;
+        }
+
+        assignments.push({
+          serviceId,
+          customPrice,
+          customDurationMinutes,
+          isPrimary: override.isPrimary,
+        });
+      }
+
+      const assignmentsSaved = await onSaveStaffServices(saved.staffId, assignments);
       if (!assignmentsSaved) {
         setFormError('مشخصات پرسنل ذخیره شد، اما تخصیص خدمات کامل نشد. دوباره ذخیره را انجام دهید.');
         return;
@@ -540,21 +587,88 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
                       const checked = staffDraft.assignedServiceIds.includes(service.id);
                       const available = isActive(service);
                       return (
-                        <label key={service.id} className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            disabled={!available && !checked}
-                            onChange={(event) => setStaffDraft((prev) => ({
-                              ...prev,
-                              assignedServiceIds: event.target.checked
-                                ? Array.from(new Set([...prev.assignedServiceIds, service.id]))
-                                : prev.assignedServiceIds.filter((id) => id !== service.id),
-                            }))}
-                          />
-                          <span className="flex-1">{service.name}</span>
-                          {!available && <span className="text-[10px] text-[var(--text-muted)]">غیرفعال</span>}
-                        </label>
+                        <div key={service.id} className="w-full rounded-xl border border-[var(--border-subtle)] p-2.5">
+                          <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              disabled={!available && !checked}
+                              onChange={(event) => setStaffDraft((prev) => ({
+                                ...prev,
+                                assignedServiceIds: event.target.checked
+                                  ? Array.from(new Set([...prev.assignedServiceIds, service.id]))
+                                  : prev.assignedServiceIds.filter((id) => id !== service.id),
+                                serviceOverrides: event.target.checked
+                                  ? {
+                                      ...prev.serviceOverrides,
+                                      [service.id]: prev.serviceOverrides[service.id] || {
+                                        customPrice: '',
+                                        customDurationMinutes: '',
+                                        isPrimary: false,
+                                      },
+                                    }
+                                  : prev.serviceOverrides,
+                              }))}
+                            />
+                            <span className="flex-1 font-medium">{service.name}</span>
+                            {!available && <span className="text-[10px] text-[var(--text-muted)]">غیرفعال</span>}
+                          </label>
+                          {checked && (
+                            <>
+                              <div className="mt-2 grid grid-cols-2 gap-2">
+                                <label className="block text-[10px] text-[var(--text-muted)]">
+                                  تعرفه اختصاصی (تومان)
+                                  <input
+                                    dir="ltr"
+                                    inputMode="numeric"
+                                    type="number"
+                                    min="0"
+                                    step="1"
+                                    placeholder={String(service.price)}
+                                    className={INPUT_CLASS + ' mt-1 text-left'}
+                                    value={staffDraft.serviceOverrides[service.id]?.customPrice ?? ''}
+                                    onChange={(event) => setStaffDraft((prev) => ({
+                                      ...prev,
+                                      serviceOverrides: {
+                                        ...prev.serviceOverrides,
+                                        [service.id]: {
+                                          ...(prev.serviceOverrides[service.id] || { customPrice: '', customDurationMinutes: '', isPrimary: false }),
+                                          customPrice: event.target.value,
+                                        },
+                                      },
+                                    }))}
+                                  />
+                                </label>
+                                <label className="block text-[10px] text-[var(--text-muted)]">
+                                  مدت اختصاصی (دقیقه)
+                                  <input
+                                    dir="ltr"
+                                    inputMode="numeric"
+                                    type="number"
+                                    min="1"
+                                    step="1"
+                                    placeholder={String(service.durationMinutes || 60)}
+                                    className={INPUT_CLASS + ' mt-1 text-left'}
+                                    value={staffDraft.serviceOverrides[service.id]?.customDurationMinutes ?? ''}
+                                    onChange={(event) => setStaffDraft((prev) => ({
+                                      ...prev,
+                                      serviceOverrides: {
+                                        ...prev.serviceOverrides,
+                                        [service.id]: {
+                                          ...(prev.serviceOverrides[service.id] || { customPrice: '', customDurationMinutes: '', isPrimary: false }),
+                                          customDurationMinutes: event.target.value,
+                                        },
+                                      },
+                                    }))}
+                                  />
+                                </label>
+                              </div>
+                              <p className="mt-1 text-[10px] text-[var(--text-muted)]">
+                                فیلد خالی یعنی استفاده از تعرفه و مدت پایه خدمت.
+                              </p>
+                            </>
+                          )}
+                        </div>
                       );
                     })}
                   </div>
