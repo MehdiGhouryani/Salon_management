@@ -275,6 +275,64 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL booking rules & rollback (Phase 0
     ).rejects.toMatchObject({ code: 'SLOT_ALREADY_TAKEN' });
   });
 
+  it('uses specialist-specific price and duration in availability and PostgreSQL booking snapshots', async () => {
+    const previous = (await db.staffRepository.getAssignedServices(db.fixtures.staffId))
+      .find((mapping: any) => mapping.service_id === db.fixtures.serviceId);
+    const availabilityDate = shiftIsoDate(BOOKING_DATE, 21);
+    const bookingDate = shiftIsoDate(BOOKING_DATE, 28);
+
+    try {
+      await db.staffRepository.assignService(
+        db.fixtures.staffId,
+        db.fixtures.serviceId,
+        725000,
+        95,
+        previous?.is_primary ?? false
+      );
+
+      const availability = await db.bookingService.calculateAvailability(
+        db.fixtures.salonId,
+        db.fixtures.serviceId,
+        availabilityDate,
+        db.fixtures.staffId
+      );
+      const firstAvailable = availability.slots.find((slot: any) => slot.available);
+      expect(firstAvailable).toMatchObject({
+        staffId: db.fixtures.staffId,
+        price: 725000,
+        durationMinutes: 95,
+        endTime: '08:35',
+      });
+
+      const created = await db.bookingService.createBooking({
+        salonId: db.fixtures.salonId,
+        serviceId: db.fixtures.serviceId,
+        staffId: db.fixtures.staffId,
+        bookingDate,
+        bookingTime: '08:00',
+        clientName: 'رزرو با تعرفه اختصاصی',
+        clientPhone: '09370000520',
+        ipAddress: '127.0.0.1',
+        userAgent: 'specialist-terms-db-test',
+        price: 1,
+      });
+      expect(Number(created.appointment.price)).toBe(725000);
+      expect(created.appointment.end_time).toBe('09:35');
+    } finally {
+      if (previous) {
+        await db.staffRepository.assignService(
+          db.fixtures.staffId,
+          db.fixtures.serviceId,
+          previous.custom_price == null ? null : Number(previous.custom_price),
+          previous.custom_duration_minutes,
+          previous.is_primary
+        );
+      } else {
+        await db.staffRepository.removeServiceAssignment(db.fixtures.staffId, db.fixtures.serviceId);
+      }
+    }
+  });
+
   it('legacy appointments with a null end_time still block the 60-minute default interval', async () => {
     const legacy = await db.bookingService.createBooking({
       salonId: db.fixtures.salonId,
@@ -455,6 +513,51 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL booking rules & rollback (Phase 0
     await expect(
       bookingGrantService.consumeGrant(token, '09370000507')
     ).rejects.toMatchObject({ code: 'BOOKING_GRANT_ALREADY_USED' });
+  });
+
+  it('updates the appointment price and duration snapshot when it moves to another specialist', async () => {
+    const targetStaffId = 't3-stf-price-target';
+    const bookingDate = shiftIsoDate(BOOKING_DATE, 35);
+    const created = await db.bookingService.createBooking({
+      salonId: db.fixtures.salonId,
+      serviceId: db.fixtures.serviceId,
+      staffId: db.fixtures.staffId,
+      bookingDate,
+      bookingTime: '08:00',
+      clientName: 'رزرو برای تغییر متخصص',
+      clientPhone: '09370000521',
+      ipAddress: '127.0.0.1',
+      userAgent: 'specialist-reschedule-db-test',
+    });
+
+    await db.staffRepository.create({
+      id: targetStaffId,
+      salonId: db.fixtures.salonId,
+      name: 'متخصص با تعرفه متفاوت',
+      phone: '09370000012',
+      role: 'متخصص',
+      specialty: 'تست تعرفه',
+      rating: 4.5,
+      isActive: true,
+    });
+    await db.staffRepository.assignService(targetStaffId, db.fixtures.serviceId, 910000, 85, false);
+
+    try {
+      const moved = await db.bookingService.rescheduleAppointment({
+        salonId: db.fixtures.salonId,
+        appointmentId: created.appointment.id,
+        newDate: bookingDate,
+        newTime: '12:00',
+        newStaffId: targetStaffId,
+        actorName: 'مدیر تست',
+      });
+      expect(moved.staff_id).toBe(targetStaffId);
+      expect(Number(moved.price)).toBe(910000);
+      expect(moved.end_time).toBe('13:25');
+    } finally {
+      await db.raw.query('DELETE FROM staff_services WHERE staff_id = $1', [targetStaffId]);
+      await db.raw.query('DELETE FROM staff WHERE id = $1', [targetStaffId]);
+    }
   });
 
   it('concurrent reschedules to the same slot: exactly one wins (advisory lock in tx)', async () => {

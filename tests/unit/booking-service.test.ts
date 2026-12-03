@@ -9,6 +9,7 @@
 import { describe, it, expect, afterAll } from 'vitest';
 import { bookingService, _setTestProductionMode } from '../../server/services/booking/bookingService.ts';
 import { nextTehranSaturday, shiftIsoDate } from '../helpers/bookingDates.ts';
+import { staffRepository } from '../../server/repositories/staffRepository.ts';
 
 const BOOKING_DATE = nextTehranSaturday();
 const FRIDAY_DATE = shiftIsoDate(BOOKING_DATE, -1);
@@ -24,6 +25,40 @@ describe('Availability & working hours (unit, in-memory)', () => {
     const firstSlot = avail.slots[0];
     expect(firstSlot.time).toBe('09:30');
     expect(firstSlot.endTime).toBe('10:30');
+  });
+
+  it('returns the selected specialist custom price and duration on available slots', async () => {
+    const previous = (await staffRepository.getAssignedServices('stf-102'))
+      .find((mapping) => mapping.service_id === 'srv-104');
+    try {
+      await staffRepository.assignService(
+        'stf-102',
+        'srv-104',
+        725000,
+        95,
+        previous?.is_primary ?? false
+      );
+      const availability = await bookingService.calculateAvailability('sal-101', 'srv-104', BOOKING_DATE);
+      const firstAvailable = availability.slots.find((slot) => slot.available);
+      expect(firstAvailable).toMatchObject({
+        staffId: 'stf-102',
+        price: 725000,
+        durationMinutes: 95,
+        endTime: '11:05',
+      });
+    } finally {
+      if (previous) {
+        await staffRepository.assignService(
+          'stf-102',
+          'srv-104',
+          previous.custom_price == null ? null : Number(previous.custom_price),
+          previous.custom_duration_minutes,
+          previous.is_primary
+        );
+      } else {
+        await staffRepository.removeServiceAssignment('stf-102', 'srv-104');
+      }
+    }
   });
 
   it('marks a just-booked specialist interval unavailable in the availability grid', async () => {
@@ -93,7 +128,42 @@ describe('Booking creation & authoritative pricing (unit, in-memory)', () => {
     expect(res.appointment.price).toBe(680000); // Server authoritative price
   });
 
-  it('Normalizes Persian numbers and formatted phone inputs', async () => {
+  it('books with the selected specialist custom price and duration from the server mapping', async () => {
+    const bookingDate = shiftIsoDate(BOOKING_DATE, 35);
+    const previous = (await staffRepository.getAssignedServices('stf-102'))
+      .find((mapping) => mapping.service_id === 'srv-103');
+    try {
+      await staffRepository.assignService('stf-102', 'srv-103', 745000, 105, previous?.is_primary ?? false);
+      const created = await bookingService.createBooking({
+        salonId: 'sal-101',
+        serviceId: 'srv-103',
+        staffId: 'stf-102',
+        bookingDate,
+        bookingTime: '10:00',
+        clientName: 'تست تعرفه اختصاصی متخصص',
+        clientPhone: '09127770005',
+        ipAddress: '127.0.0.1',
+        userAgent: 'specialist-terms-unit-test',
+        price: 1,
+      });
+      expect(created.appointment.price).toBe(745000);
+      expect(created.appointment.end_time).toBe('11:45');
+    } finally {
+      if (previous) {
+        await staffRepository.assignService(
+          'stf-102',
+          'srv-103',
+          previous.custom_price == null ? null : Number(previous.custom_price),
+          previous.custom_duration_minutes,
+          previous.is_primary
+        );
+      } else {
+        await staffRepository.removeServiceAssignment('stf-102', 'srv-103');
+      }
+    }
+  });
+
+
     const res = await bookingService.createBooking({
       salonId: 'sal-101',
       serviceId: 'srv-104',

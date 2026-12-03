@@ -355,6 +355,69 @@ describe('Service assignments (Phase 10, integration)', () => {
     }
   });
 
+  it('updates and returns specialist service terms, and rejects invalid overrides without writing', async () => {
+    const { staffRepository } = await import('../../server/repositories/staffRepository.ts');
+    const before = await staffRepository.getAssignedServices('stf-101');
+    const previous = before.find((mapping) => mapping.service_id === 'srv-101');
+    expect(previous).toBeTruthy();
+
+    try {
+      const update = await fetch(`${baseUrl}/api/salon/sal-101/staff/stf-101/services`, {
+        method: 'PUT',
+        headers: authHeaders(ownerToken),
+        body: JSON.stringify({
+          assignments: [{
+            serviceId: 'srv-101',
+            customPrice: 2875000,
+            customDurationMinutes: 205,
+            isPrimary: true,
+          }],
+        }),
+      });
+      expect(update.status).toBe(200);
+      const result = await update.json();
+      expect(result.assignedServices).toContainEqual({
+        serviceId: 'srv-101',
+        customPrice: 2875000,
+        customDurationMinutes: 205,
+        isPrimary: true,
+      });
+
+      const roster = await fetch(`${baseUrl}/api/salon/sal-101/staff`, {
+        headers: authHeaders(ownerToken),
+      });
+      expect(roster.status).toBe(200);
+      const member = (await roster.json()).staff.find((row: any) => row.id === 'stf-101');
+      expect(member.assignedServices).toContainEqual({
+        serviceId: 'srv-101',
+        customPrice: 2875000,
+        customDurationMinutes: 205,
+        isPrimary: true,
+      });
+
+      const invalid = await fetch(`${baseUrl}/api/salon/sal-101/staff/stf-101/services`, {
+        method: 'PUT',
+        headers: authHeaders(ownerToken),
+        body: JSON.stringify({
+          assignments: [{ serviceId: 'srv-101', customPrice: 100.5, customDurationMinutes: 0 }],
+        }),
+      });
+      expect(invalid.status).toBe(400);
+      const afterInvalid = await staffRepository.getAssignedServices('stf-101');
+      const persisted = afterInvalid.find((mapping) => mapping.service_id === 'srv-101');
+      expect(Number(persisted?.custom_price)).toBe(2875000);
+      expect(persisted?.custom_duration_minutes).toBe(205);
+    } finally {
+      await staffRepository.assignService(
+        'stf-101',
+        'srv-101',
+        previous?.custom_price == null ? null : Number(previous.custom_price),
+        previous?.custom_duration_minutes ?? null,
+        previous?.is_primary ?? false
+      );
+    }
+  });
+
   it('preserves existing staff service overrides when bulk assignments are synced', async () => {
     const { staffRepository } = await import('../../server/repositories/staffRepository.ts');
     const before = await staffRepository.getAssignedServices('stf-101');
