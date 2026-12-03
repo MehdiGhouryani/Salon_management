@@ -513,11 +513,11 @@ export const salonRepository = {
       values.push(dto.verifiedBadge);
     }
     if (dto.onlineBookingEnabled !== undefined) {
-      fields.push(`online_booking_enabled = ${idx++}`);
+      fields.push(`online_booking_enabled = $${idx++}`);
       values.push(dto.onlineBookingEnabled);
     }
     if (dto.smsNotificationsEnabled !== undefined) {
-      fields.push(`sms_notifications_enabled = ${idx++}`);
+      fields.push(`sms_notifications_enabled = $${idx++}`);
       values.push(dto.smsNotificationsEnabled);
     }
     if (dto.timezone !== undefined) {
