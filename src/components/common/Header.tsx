@@ -152,7 +152,7 @@ export const Header: React.FC = React.memo(() => {
                   <>
 
                   {pendingSalons.length > 0 && (
-                    <div
+                    <button type="button"
                       onClick={() => {
                         setActiveTab('businesses');
                         setNotificationsOpen(false);
@@ -168,11 +168,11 @@ export const Header: React.FC = React.memo(() => {
                           مدارک ارسال شده نیازمند بازبینی است.
                         </p>
                       </div>
-                    </div>
+                    </button>
                   )}
 
                   {failedMessages.length > 0 && (
-                    <div
+                    <button type="button"
                       onClick={() => {
                         setActiveTab('messages');
                         setNotificationsOpen(false);
@@ -188,11 +188,11 @@ export const Header: React.FC = React.memo(() => {
                           آماده تلاش مجدد ارسال در صف مخابراتی.
                         </p>
                       </div>
-                    </div>
+                    </button>
                   )}
 
                   {openTickets.length > 0 && (
-                    <div
+                    <button type="button"
                       onClick={() => {
                         setActiveTab('support');
                         setNotificationsOpen(false);
@@ -208,7 +208,7 @@ export const Header: React.FC = React.memo(() => {
                           درخواست‌های پشتیبانی سالن‌داران.
                         </p>
                       </div>
-                    </div>
+                    </button>
                   )}
 
                   {totalAlerts === 0 && (
