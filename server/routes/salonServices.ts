@@ -20,7 +20,7 @@ function parseSafeInteger(value: unknown, minimum: number): number | null {
   if (typeof value === 'number') {
     return Number.isSafeInteger(value) && value >= minimum ? value : null;
   }
-  if (typeof value !== 'string' || value.trim() === '' || !/^-?\\d+$/.test(value.trim())) {
+  if (typeof value !== 'string' || value.trim() === '' || !/^-?\d+$/.test(value.trim())) {
     return null;
   }
   const parsed = Number(value.trim());
