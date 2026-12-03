@@ -197,7 +197,7 @@ describe('Staff schedule (Phase 10, integration)', () => {
 });
 
 describe('Service catalog validation (integration)', () => {
-  const serviceUrl = `${baseUrl}/api/salon/sal-101/services`;
+  const serviceUrl = () => `${baseUrl}/api/salon/sal-101/services`;
 
   it('rejects unsafe prices and invalid durations during service creation', async () => {
     const invalidPayloads = [
@@ -213,7 +213,7 @@ describe('Service catalog validation (integration)', () => {
     ];
 
     for (const invalidFields of invalidPayloads) {
-      const res = await fetch(serviceUrl, {
+      const res = await fetch(serviceUrl(), {
         method: 'POST',
         headers: authHeaders(ownerToken),
         body: JSON.stringify({
@@ -234,7 +234,7 @@ describe('Service catalog validation (integration)', () => {
     let createdId = '';
 
     try {
-      const res = await fetch(serviceUrl, {
+      const res = await fetch(serviceUrl(), {
         method: 'POST',
         headers: authHeaders(ownerToken),
         body: JSON.stringify({
@@ -275,7 +275,7 @@ describe('Service catalog validation (integration)', () => {
     ];
 
     for (const payload of invalidPayloads) {
-      const res = await fetch(`${serviceUrl}/srv-101`, {
+      const res = await fetch(`${serviceUrl()}/srv-101`, {
         method: 'PATCH',
         headers: authHeaders(ownerToken),
         body: JSON.stringify(payload),
