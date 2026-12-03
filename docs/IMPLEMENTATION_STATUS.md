@@ -328,7 +328,9 @@ the evidence.
    - Deleting a service soft-deactivates it (`is_active = false`) to preserve appointment history.
 
 4. **Staff Roster & Working Hours / Exceptions (`server/routes/salon.ts`)**:
-   - Specialist management (`POST/PATCH /api/salon/:salonId/staff`) and service mapping (`POST /api/salon/:salonId/staff/:staffId/services`) guarded by `manage_staff`.
+   - Specialist management (`POST/PATCH /api/salon/:salonId/staff`) and service mapping (`POST/PUT /api/salon/:salonId/staff/:staffId/services`) guarded by `manage_staff`.
+   - Bulk service assignment synchronization now preserves custom-price, custom-duration, and primary flags on assignments that remain selected; only newly selected services receive defaults.
+   - Limitation: custom per-specialist prices/durations are persisted by the assignment API but are not exposed in the salon UI or consumed by availability/booking/reschedule pricing yet; customer bookings continue to use catalog-level price and duration.
    - Weekly operating schedule configuration (`PUT /api/salon/:salonId/working-hours`) validates day range (0-6) and `start_time < end_time`.
    - Calendar exceptions (`POST/DELETE /api/salon/:salonId/exceptions`) for holidays, leave, and blocked periods.
 
