@@ -22,6 +22,7 @@ import { GatewayId, PlanId } from '../salon/plans';
 import { useSalonOps } from '../../hooks/useSalonOps';
 import { api, ApiError } from '../../api/client';
 import { getSalonPublicUrl } from '../../utils/salonUrl';
+import { copyTextToClipboard } from '../../utils/clipboard';
 
 /**
  * The salon manager's app: live salon identity and operations are read from
@@ -187,17 +188,31 @@ export const SalonAppView: React.FC = () => {
     ? (customerBookings.find((b) => b.id === selectedBooking.id) ?? selectedBooking)
     : null;
 
-  const handleCopySalonUrl = () => {
+  const handleCopySalonUrl = async () => {
     if (!currentSalon.slug) {
       addToast({ type: 'warning', title: 'لینک سالن هنوز آماده نیست', message: 'ابتدا اطلاعات سالن از سرور دریافت شود.' });
       return;
     }
     const url = getSalonPublicUrl(currentSalon.slug);
-    if (!url) return;
-    void navigator.clipboard?.writeText(url);
+    if (!url) {
+      addToast({ type: 'warning', title: 'لینک سالن معتبر نیست', message: 'نشانی عمومی سالن در دسترس نیست.' });
+      return;
+    }
+
+    const copied = await copyTextToClipboard(url);
+    if (!copied) {
+      setCopiedLink(false);
+      addToast({
+        type: 'warning',
+        title: 'کپی خودکار انجام نشد',
+        message: 'مرورگر اجازه دسترسی به کلیپ‌بورد را نداد؛ نشانی را از بخش QR باز و دستی کپی کنید.',
+      });
+      return;
+    }
+
     setCopiedLink(true);
     addToast({ type: 'success', title: 'لینک صفحه سالن کپی شد', message: url });
-    setTimeout(() => setCopiedLink(false), 2500);
+    window.setTimeout(() => setCopiedLink(false), 2500);
   };
 
   const applyShowcase = async (payload: Record<string, unknown>, successTitle: string, successMessage?: string) => {
