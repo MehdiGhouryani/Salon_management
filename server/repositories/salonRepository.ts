@@ -20,6 +20,8 @@ export interface DbSalon {
   plan: PlanType;
   plan_expiry: Date;
   verified_badge: boolean;
+  online_booking_enabled: boolean;
+  sms_notifications_enabled: boolean;
   timezone: string;
   banner_image: string | null;
   gallery_images: string[];
@@ -68,6 +70,8 @@ export interface UpdateSalonDto {
   plan?: PlanType;
   planExpiry?: Date;
   verifiedBadge?: boolean;
+  onlineBookingEnabled?: boolean;
+  smsNotificationsEnabled?: boolean;
   timezone?: string;
   bannerImage?: string | null;
   galleryImages?: string[];
@@ -133,6 +137,8 @@ const inMemorySalons: Map<string, DbSalon> = new Map([
       plan: 'gold_vip',
       plan_expiry: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
       verified_badge: true,
+      online_booking_enabled: true,
+      sms_notifications_enabled: true,
       timezone: 'Asia/Tehran',
       banner_image: 'https://images.unsplash.com/photo-1560066984-138dadb4c035?auto=format&fit=crop&w=1200&q=80',
       gallery_images: [
@@ -165,6 +171,8 @@ const inMemorySalons: Map<string, DbSalon> = new Map([
       plan: 'silver',
       plan_expiry: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
       verified_badge: true,
+      online_booking_enabled: true,
+      sms_notifications_enabled: true,
       timezone: 'Asia/Tehran',
       banner_image: 'https://images.unsplash.com/photo-1633681926022-84c23e8cb2d6?auto=format&fit=crop&w=1200&q=80',
       gallery_images: ['https://images.unsplash.com/photo-1633681926022-84c23e8cb2d6?auto=format&fit=crop&w=800&q=80'],
@@ -365,6 +373,8 @@ export const salonRepository = {
         plan: dto.plan || 'bronze',
         plan_expiry: dto.planExpiry,
         verified_badge: dto.verifiedBadge || false,
+        online_booking_enabled: true,
+        sms_notifications_enabled: true,
         timezone: dto.timezone || 'Asia/Tehran',
         banner_image: dto.bannerImage || null,
         gallery_images: dto.galleryImages || [],
@@ -434,6 +444,8 @@ export const salonRepository = {
       if (dto.plan !== undefined) existing.plan = dto.plan;
       if (dto.planExpiry !== undefined) existing.plan_expiry = dto.planExpiry;
       if (dto.verifiedBadge !== undefined) existing.verified_badge = dto.verifiedBadge;
+      if (dto.onlineBookingEnabled !== undefined) existing.online_booking_enabled = dto.onlineBookingEnabled;
+      if (dto.smsNotificationsEnabled !== undefined) existing.sms_notifications_enabled = dto.smsNotificationsEnabled;
       if (dto.timezone !== undefined) existing.timezone = dto.timezone;
       if (dto.bannerImage !== undefined) existing.banner_image = dto.bannerImage;
       if (dto.galleryImages !== undefined) existing.gallery_images = dto.galleryImages;
@@ -500,8 +512,16 @@ export const salonRepository = {
       fields.push(`verified_badge = $${idx++}`);
       values.push(dto.verifiedBadge);
     }
+    if (dto.onlineBookingEnabled !== undefined) {
+      fields.push(`online_booking_enabled = ${idx++}`);
+      values.push(dto.onlineBookingEnabled);
+    }
+    if (dto.smsNotificationsEnabled !== undefined) {
+      fields.push(`sms_notifications_enabled = ${idx++}`);
+      values.push(dto.smsNotificationsEnabled);
+    }
     if (dto.timezone !== undefined) {
-      fields.push(`timezone = $${idx++}`);
+      fields.push(`timezone = ${idx++}`);
       values.push(dto.timezone);
     }
     if (dto.bannerImage !== undefined) {

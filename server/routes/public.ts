@@ -99,6 +99,7 @@ publicRouter.get('/salons/:slugOrId', async (req: Request, res: Response): Promi
         bannerImage: salon.banner_image,
         galleryImages: salon.gallery_images,
         features: salon.features,
+        onlineBookingEnabled: salon.online_booking_enabled !== false,
         workingHours: Array.isArray(workingHours) && workingHours.length > 0
           ? (() => {
               const openDay = workingHours.find((w) => !w.is_closed);
@@ -153,6 +154,11 @@ publicRouter.get('/salons/:salonId/availability', async (req: Request, res: Resp
   }
 
   try {
+    const salon = await salonRepository.findById(salonId);
+    if (salon?.status === 'active' && salon.online_booking_enabled === false) {
+      res.status(409).json({ error: 'ONLINE_BOOKING_DISABLED', message: 'پذیرش نوبت آنلاین این سالن در حال حاضر غیرفعال است.' });
+      return;
+    }
     const availability = await bookingService.calculateAvailability(
       salonId,
       serviceId,
@@ -244,6 +250,12 @@ publicRouter.post(
         error: 'MISSING_BOOKING_FIELDS',
         message: 'اطلاعات سالن، خدمت، تاریخ، ساعت، نام و شماره موبایل الزامی هستند.',
       });
+      return;
+    }
+
+    const targetSalon = await salonRepository.findById(String(salonId));
+    if (targetSalon?.online_booking_enabled === false) {
+      res.status(409).json({ error: 'ONLINE_BOOKING_DISABLED', message: 'پذیرش نوبت آنلاین این سالن در حال حاضر غیرفعال است.' });
       return;
     }
 

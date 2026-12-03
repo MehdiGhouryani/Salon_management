@@ -75,7 +75,17 @@ salonRouter.patch(
   requireSalonPermission('manage_settings'),
   async (req: Request, res: Response): Promise<void> => {
     const salonId = String(req.params.salonId);
-    const { tagline, phone, address, city, bannerImage, galleryImages, features } = req.body || {};
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const { tagline, phone, address, city, bannerImage, galleryImages, features } = body;
+    for (const key of ['onlineBookingEnabled', 'smsNotificationsEnabled'] as const) {
+      if (Object.prototype.hasOwnProperty.call(body, key) && typeof body[key] !== 'boolean') {
+        res.status(400).json({
+          error: 'INVALID_SALON_PREFERENCE',
+          message: 'مقدار تنظیمات سالن باید فعال یا غیرفعال باشد.',
+        });
+        return;
+      }
+    }
 
     try {
       const updated = await salonRepository.update(salonId, {
@@ -86,6 +96,8 @@ salonRouter.patch(
         bannerImage,
         galleryImages,
         features,
+        onlineBookingEnabled: body.onlineBookingEnabled,
+        smsNotificationsEnabled: body.smsNotificationsEnabled,
       });
 
       if (!updated) {

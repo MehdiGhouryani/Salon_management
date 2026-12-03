@@ -527,3 +527,69 @@ describe('Status transitions & manual booking (Phase 10, integration)', () => {
     expect((await wrongStaff.json()).error).toBe('STAFF_NOT_FOUND');
   });
 });
+
+describe('Salon public-booking and notification preferences', () => {
+  it('persists preferences and enforces online booking in public endpoints', async () => {
+    const before = await fetch(`${baseUrl}/api/salon/sal-101/profile`, { headers: authHeaders(ownerToken) });
+    expect(before.status).toBe(200);
+    expect((await before.json()).salon).toMatchObject({
+      online_booking_enabled: true,
+      sms_notifications_enabled: true,
+    });
+
+    const update = await fetch(`${baseUrl}/api/salon/sal-101/profile`, {
+      method: 'PATCH',
+      headers: authHeaders(ownerToken),
+      body: JSON.stringify({ onlineBookingEnabled: false, smsNotificationsEnabled: false }),
+    });
+    expect(update.status).toBe(200);
+    expect((await update.json()).salon).toMatchObject({
+      online_booking_enabled: false,
+      sms_notifications_enabled: false,
+    });
+
+    const publicProfile = await fetch(`${baseUrl}/api/public/salons/gisara`);
+    expect(publicProfile.status).toBe(200);
+    expect((await publicProfile.json()).salon.onlineBookingEnabled).toBe(false);
+
+    const availability = await fetch(
+      `${baseUrl}/api/public/salons/sal-101/availability?serviceId=srv-101&date=${OPS_BOOKING_DATE}`
+    );
+    expect(availability.status).toBe(409);
+    expect((await availability.json()).error).toBe('ONLINE_BOOKING_DISABLED');
+
+    const publicBooking = await fetch(`${baseUrl}/api/public/bookings`, {
+      method: 'POST',
+      headers: authHeaders(ownerToken),
+      body: JSON.stringify({
+        salonId: 'sal-101', serviceId: 'srv-101', staffId: 'stf-101',
+        bookingDate: OPS_BOOKING_DATE, bookingTime: '11:00',
+        clientName: 'رزرو در حالت غیرفعال', clientPhone: '09361000001',
+      }),
+    });
+    expect(publicBooking.status).toBe(409);
+    expect((await publicBooking.json()).error).toBe('ONLINE_BOOKING_DISABLED');
+
+    const restore = await fetch(`${baseUrl}/api/salon/sal-101/profile`, {
+      method: 'PATCH',
+      headers: authHeaders(ownerToken),
+      body: JSON.stringify({ onlineBookingEnabled: true, smsNotificationsEnabled: true }),
+    });
+    expect(restore.status).toBe(200);
+  });
+
+  it('rejects malformed settings and restricts preference writes to salon managers', async () => {
+    const invalid = await fetch(`${baseUrl}/api/salon/sal-101/profile`, {
+      method: 'PATCH', headers: authHeaders(ownerToken),
+      body: JSON.stringify({ onlineBookingEnabled: 'false' }),
+    });
+    expect(invalid.status).toBe(400);
+    expect((await invalid.json()).error).toBe('INVALID_SALON_PREFERENCE');
+
+    const forbidden = await fetch(`${baseUrl}/api/salon/sal-101/profile`, {
+      method: 'PATCH', headers: authHeaders(staffToken),
+      body: JSON.stringify({ onlineBookingEnabled: false }),
+    });
+    expect(forbidden.status).toBe(403);
+  });
+});

@@ -39,6 +39,22 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL repositories — migrations & per
     expect(names).toContain('003_rbac_and_roles');
   });
 
+  it('persists salon booking and SMS notification preferences in PostgreSQL', async () => {
+    const updated = await db.salonRepository.update(db.fixtures.salonId, {
+      onlineBookingEnabled: false, smsNotificationsEnabled: false,
+    });
+    expect(updated).toMatchObject({ online_booking_enabled: false, sms_notifications_enabled: false });
+    const raw = await db.raw.query(
+      'SELECT online_booking_enabled, sms_notifications_enabled FROM salons WHERE id = $1',
+      [db.fixtures.salonId]
+    );
+    expect(raw.rows[0]).toEqual({ online_booking_enabled: false, sms_notifications_enabled: false });
+    const restored = await db.salonRepository.update(db.fixtures.salonId, {
+      onlineBookingEnabled: true, smsNotificationsEnabled: true,
+    });
+    expect(restored).toMatchObject({ online_booking_enabled: true, sms_notifications_enabled: true });
+  });
+
   it('persists repository writes so raw SQL can read them back', async () => {
     const apptId = 't3-appt-persist';
     await db.appointmentRepository.create({
