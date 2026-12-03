@@ -554,9 +554,7 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL booking rules & rollback (Phase 0
       expect(moved.staff_id).toBe(targetStaffId);
       expect(Number(moved.price)).toBe(910000);
       expect(moved.end_time).toBe('13:25');
-    } finally {
-      await db.raw.query('DELETE FROM staff_services WHERE staff_id = $1', [targetStaffId]);
-      await db.raw.query('DELETE FROM staff WHERE id = $1', [targetStaffId]);
+      // The shared test cleanup removes the moved appointment before the target staff row.
     }
   });
 
