@@ -46,12 +46,14 @@ Service input validation is enforced by the API as well as the form: `price` mus
 | POST | `/staff` | `manage_staff` | name/phone/role/specialty/avatarUrl/rating/isActive |
 | PATCH | `/staff/:staffId` | `manage_staff` | partial update incl. `isActive:false` (deactivation) |
 | POST | `/staff/:staffId/services` | `manage_staff` | add service assignment (+custom price/duration) |
-| PUT | `/staff/:staffId/services` | `manage_staff` | replace complete assignment set; an empty `serviceIds` array clears assignments |
+| PUT | `/staff/:staffId/services` | `manage_staff` | accepts legacy `serviceIds` or full `assignments` with `serviceId`, `customPrice`, `customDurationMinutes`, `isPrimary`; empty array clears assignments |
 | DELETE | `/staff/:staffId/services/:serviceId` | `manage_staff` | unassign — `404 ASSIGNMENT_NOT_FOUND` if absent |
 
-**Assignment behavior:** `POST /staff/:staffId/services` with `serviceIds` is additive; the single-service `serviceId` form can set `customPrice`, `customDuration`, and `isPrimary`. `PUT` replaces the assignment set: omitted services are removed, new services are added with defaults, and unchanged assignments retain their existing override and primary fields.
+**Assignment behavior:** `POST /staff/:staffId/services` with `serviceIds` is additive; the single-service `serviceId` form can set `customPrice`, `customDuration`, and `isPrimary`. `PUT` accepts either the legacy `serviceIds` list or a complete `assignments` list. In the latter, `customPrice` and `customDurationMinutes` accept non-negative/positive safe integers respectively; `null` clears an override to use the catalog value, while an omitted property preserves the current value. `isPrimary` is also returned and preserved. The GET roster returns `assignedServices[]` with `serviceId`, `customPrice`, `customDurationMinutes`, and `isPrimary`.
 
-**Current limitation:** per-specialist custom price/duration values are persisted by the assignment API, but the salon UI does not expose those fields and the booking availability/create/reschedule engine still uses the catalog service's base price and duration. Do not treat these overrides as active customer-booking pricing until that full flow is implemented.
+**Specialist-specific booking terms:** the salon manager UI exposes optional custom price and duration for each assigned service. A blank field uses that service's catalog price/duration; zero is a valid custom price. Public availability returns each available slot with the specific `staffId`, `staffName`, `price`, and `durationMinutes` that make that interval available. When the customer selects “first available specialist”, the customer flow submits that same slot's specialist ID. The server independently reloads the assignment, calculates the end time and price, checks the specialist's working hours/appointments, and saves the authoritative amount in the appointment price snapshot and the calculated interval in `end_time`; no client-supplied price or duration is trusted.
+
+When an appointment is rescheduled, the target specialist's effective duration is used for overlap and the new `end_time`. Changing the specialist also updates the appointment price snapshot to the target specialist's effective price; moving an appointment with the same specialist preserves its already-quoted price. Public service-catalog prices are labelled as base rates because the final rate can vary by specialist.
 
 ## 4. Schedule
 
