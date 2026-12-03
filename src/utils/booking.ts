@@ -1,5 +1,7 @@
 import { toLatinDigits } from './formatters';
 
+const SALON_TIME_ZONE = 'Asia/Tehran';
+
 /** Shared front-end booking time utilities and customer/staff slot presets. */
 export function timeToMinutes(value: string): number {
   const [hours, minutes] = toLatinDigits(value).split(':').map((part) => Number.parseInt(part, 10));
@@ -10,7 +12,7 @@ export function timeToMinutes(value: string): number {
 export function isTodayLabel(value: string): boolean {
   if (value.startsWith('امروز')) return true;
   try {
-    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran' }).format(new Date());
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: SALON_TIME_ZONE }).format(new Date());
     return value === today;
   } catch {
     return false;
@@ -23,6 +25,7 @@ export function todayLabelFa(date: Date = new Date()): string {
       weekday: 'long',
       day: 'numeric',
       month: 'long',
+      timeZone: SALON_TIME_ZONE,
     }).format(date);
   } catch {
     return '';
