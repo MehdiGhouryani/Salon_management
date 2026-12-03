@@ -21,8 +21,8 @@ return `{ items..., total, limit, offset }` — never unbounded.
 
 | Method | Path | Permission | Notes |
 |---|---|---|---|
-| GET | `/profile` | membership | salon record incl. public storefront fields |
-| PATCH | `/profile` | `manage_settings` | tagline, phone, address, city, bannerImage, galleryImages, features (audit-logged) |
+| GET | `/profile` | membership | salon record incl. public storefront fields, `online_booking_enabled`, `sms_notifications_enabled` |
+| PATCH | `/profile` | `manage_settings` | tagline, phone, address, city, bannerImage, galleryImages, features, `onlineBookingEnabled:boolean`, `smsNotificationsEnabled:boolean` (audit-logged); invalid preference types return `400 INVALID_SALON_PREFERENCE` |
 
 Business status changes (`active/suspended/...`) are super-admin only
 (`PUT /api/admin/salons/:id/status`) and never exposed to the salon panel.
@@ -90,10 +90,13 @@ cross-salon customer records are unreachable by construction.
 
 ## 8. Settings
 
-Persisted business configuration = salon profile fields (see 1) + schedule (see 4).
-Notification-provider settings are NOT persisted in the current schema; the SMS
-gateway is server-side configuration (`KAVENEGAR_API_KEY`), never a salon-panel
-setting. No fake success responses are emitted for unimplemented settings.
+Persisted salon configuration = profile fields (see 1), including `onlineBookingEnabled`
+and `smsNotificationsEnabled`, plus schedule (see 4). The former defaults to `true`;
+when `false`, public availability and booking return `409 ONLINE_BOOKING_DISABLED`.
+The SMS flag is a durable salon preference only; automated appointment reminders and
+a background dispatcher are not implemented by this setting. Provider credentials
+remain platform-level configuration in super-admin integration settings (or the
+server environment), never a salon-panel secret. No fake success responses are emitted.
 
 ---
 
@@ -154,6 +157,6 @@ X-NobatAra-Client: web
 `WORKING_HOURS_NOT_CONFIGURED` / `SALON_CLOSED` / `SCHEDULE_EXCEPTION_BLOCKED` /
 `OUTSIDE_WORKING_HOURS` / `SLOT_ALREADY_TAKEN` / `SLOT_UNAVAILABLE` /
 `DUPLICATE_BOOKING` / `INVALID_STATUS_TRANSITION` (409) /
-`APPOINTMENT_NOT_CANCELLABLE` (409) / `BOOKING_GRANT_INVALID` /
+`APPOINTMENT_NOT_CANCELLABLE` (409) / `INVALID_SALON_PREFERENCE` (400) / `BOOKING_GRANT_INVALID` /
 `BOOKING_GRANT_EXPIRED` / `BOOKING_GRANT_ALREADY_USED` / `GRANT_PHONE_MISMATCH`
 (401/403) · `RATE_LIMITED` (429) · `DATABASE_UNAVAILABLE` (503)

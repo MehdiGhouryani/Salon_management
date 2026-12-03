@@ -9,7 +9,7 @@
 ## 1. Public Storefront & Booking Endpoints (`/api/public/*`)
 
 ### `GET /api/public/salons/:slugOrId`
-Fetches complete public salon profile, service catalog, active specialists, and weekly working hours.
+Fetches complete public salon profile, service catalog, active specialists, and weekly working hours. The as-built response also includes `onlineBookingEnabled` (default `true`); when false, public availability and booking are disabled by the server.
 
 **Response `200 OK`**:
 ```json
@@ -57,7 +57,7 @@ Fetches complete public salon profile, service catalog, active specialists, and 
 ---
 
 ### `GET /api/public/salons/:slugOrId/availability`
-Calculates available non-overlapping booking slots for a requested service duration and date.
+Calculates available non-overlapping booking slots for a requested service duration and date. If the salon has disabled online booking, the API returns `409 ONLINE_BOOKING_DISABLED` instead of slots.
 
 **Query Parameters**:
 - `serviceId`: Required service UUID/ID
@@ -88,7 +88,7 @@ Calculates available non-overlapping booking slots for a requested service durat
 ---
 
 ### `POST /api/public/bookings`
-Atomically records a verified booking. Client-supplied price and ID parameters are ignored; server enforces authoritative DB price, validates service duration, and applies atomic row lock and advisory mutex to eliminate double-booking even across parallel concurrent requests.
+Atomically records a verified booking. Client-supplied price and ID parameters are ignored; server enforces authoritative DB price, validates service duration, and applies atomic row lock and advisory mutex to eliminate double-booking even across parallel concurrent requests. If the target salon has disabled online booking, this endpoint returns `409 ONLINE_BOOKING_DISABLED` before recording a booking.
 
 **Headers**: `Content-Type: application/json`, `X-NobatAra-Client: web`  
 **Request Payload**:
