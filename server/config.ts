@@ -105,7 +105,7 @@ function parseIntegerSetting(
 ): number {
   const raw = (env[key] || '').trim();
   if (!raw) return fallback;
-  if (!/^-?\\d+$/.test(raw)) {
+  if (!/^-?[0-9]+$/.test(raw)) {
     throw new Error(`[ServerConfig] Invalid ${key}: expected a whole number.`);
   }
 
