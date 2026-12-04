@@ -196,7 +196,13 @@ publicRouter.post(
   rateLimit({
     windowMs: 10 * 60 * 1000,
     max: 8,
-    keyFor: (req) => `${req.ip || 'unknown'}:${req.body?.clientPhone || 'nophone'}`,
+    keyFor: (req) => {
+      const rawPhone = typeof req.body?.clientPhone === 'string' ? req.body.clientPhone : '';
+      const normalizedPhone = normalizeIranianPhone(rawPhone);
+      // One phone number must map to one bucket regardless of local,
+      // international or Persian/Arabic digit formatting.
+      return `${req.ip || 'unknown'}:${normalizedPhone.isValid ? normalizedPhone.national : 'invalid-phone'}`;
+    },
   }),
   async (req: Request, res: Response): Promise<void> => {
     // Phase 08 — authorization is satisfied by EITHER:

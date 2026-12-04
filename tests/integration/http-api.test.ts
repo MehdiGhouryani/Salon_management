@@ -1416,6 +1416,52 @@ describe('Platform integration settings API security', () => {
 });
 
 
+describe('Public booking rate-limit identity normalization', () => {
+  it('does not let one Iranian phone bypass the booking limit by changing its format', async () => {
+    clearRateLimitBuckets();
+    const phoneFormats = [
+      '09121234567',
+      '+989121234567',
+      '00989121234567',
+      '9121234567',
+      '۰۹۱۲۱۲۳۴۵۶۷',
+      '٠٩١٢١٢٣٤٥٦٧',
+    ];
+
+    try {
+      for (let index = 0; index < 8; index += 1) {
+        const response = await fetch(`${baseUrl}/api/public/bookings`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-NobatAra-Client': 'integration-test',
+          },
+          body: JSON.stringify({ clientPhone: phoneFormats[index % phoneFormats.length] }),
+        });
+
+        // These requests intentionally have no booking grant. They pass
+        // through rate limiting and are then rejected by authorization.
+        expect(response.status).toBe(401);
+      }
+
+      const limited = await fetch(`${baseUrl}/api/public/bookings`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-NobatAra-Client': 'integration-test',
+        },
+        body: JSON.stringify({ clientPhone: '+989121234567' }),
+      });
+
+      expect(limited.status).toBe(429);
+      expect((await limited.json()).error).toBe('RATE_LIMITED');
+    } finally {
+      clearRateLimitBuckets();
+    }
+  });
+});
+
+
 describe('Central Express error handling', () => {
   it('returns a structured 400 response for malformed JSON sent to createApp()', async () => {
     const response = await fetch(`${baseUrl}/api/auth/otp/request`, {
