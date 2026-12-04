@@ -23,6 +23,13 @@ export function isValidIsoDateOnOrAfter(value: string, minimumDate?: string): bo
   return isRealDate && (!minimumDate || value >= minimumDate);
 }
 
+/** Normalizes PostgreSQL DATE JSON values (YYYY-MM-DD or ISO midnight timestamps). */
+export function normalizeBookingDate(value: unknown): string {
+  const raw = String(value ?? '').trim();
+  const isoDate = /^(\\d{4}-\\d{2}-\\d{2})(?:$|T)/.exec(raw);
+  return isoDate ? isoDate[1] : raw;
+}
+
 /** Labels may be Persian display text or canonical ISO dates from the API. */
 export function isTodayLabel(value: string): boolean {
   if (value.startsWith('امروز')) return true;
