@@ -793,7 +793,9 @@ describe('Status transitions & manual booking (Phase 10, integration)', () => {
     const profileBefore = await fetch(`${baseUrl}/api/salon/sal-101/profile`, {
       headers: authHeaders(ownerToken),
     });
-    const previousOnlineBooking = (await profileBefore.json()).salon.onlineBookingEnabled;
+    const profileBeforeData = await profileBefore.json();
+    const previousOnlineBooking = profileBeforeData.salon.online_booking_enabled
+      ?? profileBeforeData.salon.onlineBookingEnabled;
     const disabled = await fetch(`${baseUrl}/api/salon/sal-101/profile`, {
       method: 'PATCH',
       headers: authHeaders(ownerToken),
