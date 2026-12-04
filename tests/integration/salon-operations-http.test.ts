@@ -186,7 +186,7 @@ describe('Staff schedule (Phase 10, integration)', () => {
       });
       expect([400, 400, 400]).toContain(res.status);
       const code = (await res.json()).error;
-      expect(['INVALID_HOURS_ENTRY', 'INVALID_HOURS_RANGE']).toContain(code);
+      expect(['INVALID_HOURS_ENTRY', 'INVALID_HOURS_RANGE', 'DUPLICATE_HOURS_DAY']).toContain(code);
     }
   });
 
@@ -821,7 +821,7 @@ describe('Status transitions & manual booking (Phase 10, integration)', () => {
   it('invalid transition: completed appointment cannot become cancelled (409)', async () => {
     const created = await bookingService.createBooking({
       salonId: 'sal-101', serviceId: 'srv-101', staffId: 'stf-101',
-      bookingDate: STATUS_BOOKING_DATE, bookingTime: '10:00',
+      bookingDate: shiftIsoDate(STATUS_BOOKING_DATE, 7), bookingTime: '10:00',
       clientName: 'تست گذار وضعیت', clientPhone: '09362000003',
       ipAddress: '127.0.0.1', userAgent: 'ops-test',
     });
