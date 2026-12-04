@@ -238,7 +238,25 @@ salonAppointmentsRouter.patch(
   async (req: Request, res: Response): Promise<void> => {
     const salonId = String(req.params.salonId);
     const appointmentId = String(req.params.appointmentId);
-    const { status, reason } = req.body || {};
+    const { status } = req.body || {};
+    const rawReason = req.body?.reason;
+    const reason = typeof rawReason === 'string' ? rawReason.trim() : '';
+
+    if (rawReason !== undefined && rawReason !== null && typeof rawReason !== 'string') {
+      res.status(400).json({ error: 'INVALID_STATUS_REASON', message: 'دلیل تغییر وضعیت معتبر نیست.' });
+      return;
+    }
+    if (reason.length > 500) {
+      res.status(400).json({ error: 'STATUS_REASON_TOO_LONG', message: 'دلیل تغییر وضعیت حداکثر ۵۰۰ نویسه است.' });
+      return;
+    }
+    if (status === 'cancelled' && reason.length < 3) {
+      res.status(400).json({
+        error: 'CANCELLATION_REASON_REQUIRED',
+        message: 'برای لغو نوبت، دلیل واقعی لغو را حداقل با ۳ نویسه وارد کنید.',
+      });
+      return;
+    }
 
     const allowedStatuses: AppointmentStatus[] = ['confirmed', 'completed', 'cancelled', 'no_show'];
     if (!status || !allowedStatuses.includes(status)) {
@@ -259,21 +277,11 @@ salonAppointmentsRouter.patch(
         return;
       }
 
-      // State transition rules:
-      // A completed appointment cannot be cancelled directly without justification
-      if (appt.status === 'completed' && status === 'cancelled' && !reason) {
-        res.status(400).json({
-          error: 'TRANSITION_FORBIDDEN',
-          message: 'لغو نوبتی که قبلاً تسویه و تکمیل شده، نیازمند درج دلیل موجه است.',
-        });
-        return;
-      }
-
       const updated = await appointmentRepository.updateStatus(
         appointmentId,
         status,
         req.user?.full_name || 'پرسنل سالن',
-        reason,
+        reason || undefined,
         req.user?.id
       );
 

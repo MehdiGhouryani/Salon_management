@@ -227,6 +227,7 @@ salonRouter.get('/dashboard/overview', async (req: Request, res: Response): Prom
       paymentMethod: appointment.payment_method || 'in_person',
       createdAt: appointment.created_at,
       status: appointment.status,
+      cancellationReason: appointment.cancellation_reason || undefined,
       endTime: appointment.end_time,
       notes: appointment.notes,
     });

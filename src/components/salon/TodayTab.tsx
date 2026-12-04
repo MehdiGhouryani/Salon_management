@@ -203,6 +203,7 @@ export const TodayTab: React.FC<TodayTabProps> = ({
   const done = today.filter((b) => b.status === 'completed');
   const pendingCount = bookings.filter((b) => b.status === 'pending').length;
   const awaitingSettlementCount = bookings.filter((b) => b.status === 'confirmed').length;
+  const noShowCount = bookings.filter((b) => b.status === 'no_show').length;
 
   const matches = (b: CustomerBooking) => {
     const okFilter =
@@ -238,7 +239,7 @@ export const TodayTab: React.FC<TodayTabProps> = ({
     { id: 'confirmed', label: awaitingSettlementCount ? `در انتظار تسویه ${fa(awaitingSettlementCount)}` : 'در انتظار تسویه' },
     { id: 'done', label: 'تسویه‌شده' },
     { id: 'cancelled', label: 'لغو شده' },
-    { id: 'no_show', label: 'عدم مراجعه' },
+    { id: 'no_show', label: noShowCount ? `عدم مراجعه ${fa(noShowCount)}` : 'عدم مراجعه' },
   ];
 
   return (
