@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { Plus, Search } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { CalendarDays, ChevronLeft, ChevronRight, List, Plus, Search } from 'lucide-react';
 import { CustomerBooking } from '../../types/admin';
 import { formatNumber, shortDate, toPersianDigits } from '../../utils/formatters';
 import { useDebounce } from '../../hooks/useDebounce';
@@ -8,6 +8,15 @@ import { Badge } from '../ui/Badge';
 import { EmptyState } from '../ui/EmptyState';
 import { PageTitle } from './PageTitle';
 import { isTodayLabel, timeToMinutes, todayLabelFa } from '../../utils/booking';
+import type { SalonStaffItem } from '../../mock/salonDirectoryData';
+import type { SalonAppointment, SalonException, SalonWorkingHour, StaffWorkingHours } from '../../hooks/useSalonOps';
+import {
+  addSalonCalendarDays,
+  formatSalonCalendarDate,
+  getIranTodayIso,
+  getSalonCalendarWeek,
+  WeeklyAppointmentsCalendar,
+} from './WeeklyAppointmentsCalendar';
 
 type Filter = 'all' | 'pending' | 'confirmed' | 'done' | 'cancelled' | 'no_show';
 
@@ -37,6 +46,14 @@ interface TodayTabProps {
   onNewBooking: () => void;
   /** demo only: jump to the customer site to place an online booking */
   onSimulateOnline?: () => void;
+  calendarAppointments?: SalonAppointment[];
+  calendarLoading?: boolean;
+  calendarError?: string;
+  workingHours?: SalonWorkingHour[];
+  staffHours?: StaffWorkingHours[];
+  exceptions?: SalonException[];
+  staff?: SalonStaffItem[];
+  onLoadCalendarRange?: (from: string, to: string) => void | Promise<void>;
 }
 
 const Figure: React.FC<{
@@ -146,10 +163,29 @@ export const TodayTab: React.FC<TodayTabProps> = ({
   onSettle,
   onNewBooking,
   onSimulateOnline,
+  calendarAppointments,
+  calendarLoading = false,
+  calendarError = '',
+  workingHours = [],
+  staffHours = [],
+  exceptions = [],
+  staff = [],
+  onLoadCalendarRange,
 }) => {
   const [filter, setFilter] = useState<Filter>('all');
   const [search, setSearch] = useState('');
+  const [view, setView] = useState<'list' | 'week'>('list');
+  const [weekAnchor, setWeekAnchor] = useState<string>(getIranTodayIso);
   const q = useDebounce(search, 250).trim().toLowerCase();
+  const todayIso = getIranTodayIso();
+  const week = useMemo(() => getSalonCalendarWeek(weekAnchor), [weekAnchor]);
+  const weekAppointments = calendarAppointments || (bookings as SalonAppointment[]);
+
+  useEffect(() => {
+    if (view === 'week' && onLoadCalendarRange) {
+      void onLoadCalendarRange(week.startDate, week.endDate);
+    }
+  }, [view, week.startDate, week.endDate, onLoadCalendarRange]);
 
   const today = useMemo(
     () =>
@@ -206,15 +242,72 @@ export const TodayTab: React.FC<TodayTabProps> = ({
   return (
     <div>
       <PageTitle
-        title="نوبت‌های امروز"
-        meta={todayLabelFa()}
-        sub={finding}
+        title={view === 'week' ? 'تقویم نوبت‌ها' : 'نوبت‌های امروز'}
+        meta={view === 'week'
+          ? formatSalonCalendarDate(week.startDate) + ' تا ' + formatSalonCalendarDate(week.endDate)
+          : todayLabelFa()}
+        sub={view === 'week' ? 'برنامه کاری متخصص‌ها، تعطیلی‌ها و نوبت‌های ثبت‌شده در بازه هفتگی.' : finding}
         action={
           <Button size="md" leftIcon={<Plus className="w-4 h-4" />} onClick={onNewBooking}>
             نوبت حضوری
           </Button>
         }
       />
+
+      <div className="mt-4 mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex rounded-xl bg-[var(--bg-elevated)] p-1" role="group" aria-label="نمایش نوبت‌ها">
+          <button
+            type="button"
+            onClick={() => setView('list')}
+            aria-pressed={view === 'list'}
+            className={view === 'list'
+              ? 'inline-flex h-9 items-center gap-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-sm font-semibold text-[var(--text-primary)]'
+              : 'inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm text-[var(--text-secondary)]'}
+          >
+            <List className="h-4 w-4" />
+            فهرست
+          </button>
+          <button
+            type="button"
+            onClick={() => setView('week')}
+            aria-pressed={view === 'week'}
+            className={view === 'week'
+              ? 'inline-flex h-9 items-center gap-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-sm font-semibold text-[var(--text-primary)]'
+              : 'inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm text-[var(--text-secondary)]'}
+          >
+            <CalendarDays className="h-4 w-4" />
+            تقویم هفته
+          </button>
+        </div>
+
+        {view === 'week' && (
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setWeekAnchor(addSalonCalendarDays(week.startDate, -7))}
+              aria-label="هفته قبل"
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-default)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)]"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setWeekAnchor(todayIso)}
+              className="h-9 rounded-lg border border-[var(--border-default)] px-3 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)]"
+            >
+              این هفته
+            </button>
+            <button
+              type="button"
+              onClick={() => setWeekAnchor(addSalonCalendarDays(week.startDate, 7))}
+              aria-label="هفته بعد"
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-default)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)]"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+      </div>
 
       {loading && (
         <div className="mb-4 flex items-center gap-2 text-sm text-[var(--text-secondary)]">
@@ -257,7 +350,7 @@ export const TodayTab: React.FC<TodayTabProps> = ({
         />
       </div>
 
-      {bookings.length > 0 && (
+      {view === 'list' && bookings.length > 0 && (
         <div className="mt-6 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3">
           <div
             className="inline-flex max-w-full overflow-x-auto rounded-xl bg-[var(--bg-elevated)] p-1 gap-1"
@@ -296,6 +389,7 @@ export const TodayTab: React.FC<TodayTabProps> = ({
         </div>
       )}
 
+      {view === 'list' && (
       <div className="mt-4 space-y-6">
         {bookings.length === 0 && !loading && !error && (
           <EmptyState
@@ -372,6 +466,25 @@ export const TodayTab: React.FC<TodayTabProps> = ({
           </section>
         )}
       </div>
+      )}
+
+      {view === 'week' && (
+        <WeeklyAppointmentsCalendar
+          dates={week.dates}
+          todayIso={todayIso}
+          appointments={weekAppointments}
+          workingHours={workingHours}
+          staffHours={staffHours}
+          exceptions={exceptions}
+          staff={staff}
+          loading={calendarLoading}
+          error={calendarError}
+          onRetry={onLoadCalendarRange
+            ? () => { void onLoadCalendarRange(week.startDate, week.endDate); }
+            : undefined}
+          onOpenBooking={onOpenBooking}
+        />
+      )}
     </div>
   );
 };
