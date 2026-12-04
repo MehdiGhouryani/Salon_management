@@ -3,7 +3,10 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { CustomerBooking } from '../../src/types/admin';
 import type { SalonServiceItem, SalonStaffItem } from '../../src/mock/salonDirectoryData';
-import { getWalkInServicesForStaff } from '../../src/components/salon/WalkInSheet';
+import {
+  getWalkInBookingErrorFeedback,
+  getWalkInServicesForStaff,
+} from '../../src/components/salon/WalkInSheet';
 import { BookingDetailSheet } from '../../src/components/salon/BookingDetailSheet';
 import { TodayTab } from '../../src/components/salon/TodayTab';
 
@@ -129,5 +132,66 @@ describe('walk-in service and specialist eligibility', () => {
     };
 
     expect(getWalkInServicesForStaff(services, legacySpecialist)).toEqual(services);
+  });
+});
+
+describe('walk-in booking error feedback', () => {
+  it('explains a specialist overlap and suggests another time or specialist', () => {
+    const serverMessage = 'این بازه زمانی قبلاً رزرو شده است یا با نوبت دیگری تداخل دارد.';
+    const feedback = getWalkInBookingErrorFeedback('SLOT_ALREADY_TAKEN', serverMessage);
+
+    expect(feedback.title).toContain('تداخل');
+    expect(feedback.message).toContain(serverMessage);
+    expect(feedback.message).toContain('ساعت دیگری');
+  });
+
+  it('preserves the working-hours range and explains how to correct it', () => {
+    const serverMessage = 'زمان درخواستی خارج از ساعات کاری (09:00 الی 17:00) می‌باشد.';
+    const feedback = getWalkInBookingErrorFeedback('OUTSIDE_WORKING_HOURS', serverMessage);
+
+    expect(feedback.title).toContain('برنامه کاری');
+    expect(feedback.message).toContain('09:00 الی 17:00');
+    expect(feedback.message).toContain('تمام مدت خدمت');
+  });
+
+  it('preserves the registered leave reason and suggests another booking window', () => {
+    const serverMessage = 'در این تاریخ امکان پذیرش نوبت وجود ندارد (مرخصی شخصی).';
+    const feedback = getWalkInBookingErrorFeedback('SCHEDULE_EXCEPTION_BLOCKED', serverMessage);
+
+    expect(feedback.title).toContain('مرخصی');
+    expect(feedback.message).toContain('مرخصی شخصی');
+    expect(feedback.message).toContain('تاریخ یا ساعت دیگری');
+  });
+
+  it('explains when a service is not assigned to the selected specialist', () => {
+    const feedback = getWalkInBookingErrorFeedback(
+      'STAFF_NOT_ELIGIBLE_FOR_SERVICE',
+      'این خدمت برای متخصص انتخابی فعال نیست.'
+    );
+
+    expect(feedback.title).toContain('تخصیص');
+    expect(feedback.message).toContain('بخش متخصصان');
+  });
+
+  it('gives a manager an action when the salon hours are not configured', () => {
+    const feedback = getWalkInBookingErrorFeedback('WORKING_HOURS_NOT_CONFIGURED');
+
+    expect(feedback.title).toContain('تنظیم');
+    expect(feedback.message).toContain('ساعات کاری سالن');
+  });
+
+  it('does not expose unknown internal codes and preserves a server message', () => {
+    const feedback = getWalkInBookingErrorFeedback('SOME_INTERNAL_CODE', 'یک خطای قابل نمایش رخ داد.');
+
+    expect(feedback.title).toBe('ثبت نوبت ناموفق بود');
+    expect(feedback.message).toBe('یک خطای قابل نمایش رخ داد.');
+    expect(feedback.message).not.toContain('SOME_INTERNAL_CODE');
+  });
+
+  it('uses a safe fallback when neither a known code nor a server message exists', () => {
+    const feedback = getWalkInBookingErrorFeedback();
+
+    expect(feedback.title).toBe('ثبت نوبت ناموفق بود');
+    expect(feedback.message).toContain('اطلاعات را بررسی');
   });
 });

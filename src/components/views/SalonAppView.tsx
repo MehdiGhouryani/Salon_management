@@ -15,7 +15,11 @@ import { TodayTab } from '../salon/TodayTab';
 import { ServicesTab } from '../salon/ServicesTab';
 import { ShowcaseTab } from '../salon/ShowcaseTab';
 import { ProfileTab } from '../salon/ProfileTab';
-import { WalkInSheet, WalkInValues } from '../salon/WalkInSheet';
+import {
+  WalkInSheet,
+  WalkInValues,
+  getWalkInBookingErrorFeedback,
+} from '../salon/WalkInSheet';
 import { BookingDetailSheet, BookingChanges } from '../salon/BookingDetailSheet';
 import { SubscriptionSheet } from '../salon/SubscriptionSheet';
 import { GatewayId, PlanId } from '../salon/plans';
@@ -269,10 +273,11 @@ export const SalonAppView: React.FC = () => {
       notes: 'ثبت حضوری توسط پرسنل سالن',
     });
     if (!result.ok) {
+      const feedback = getWalkInBookingErrorFeedback(result.code, result.message);
       addToast({
         type: 'error',
-        title: 'ثبت نوبت ناموفق بود',
-        message: result.message || result.code || 'خطای نامشخص.',
+        title: feedback.title,
+        message: feedback.message,
       });
       return false;
     }

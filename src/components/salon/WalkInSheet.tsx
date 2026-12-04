@@ -30,6 +30,91 @@ export function getWalkInServicesForStaff(
   return services.filter((service) => assignedServiceIds.has(service.id));
 }
 
+
+export interface WalkInBookingErrorFeedback {
+  title: string;
+  message: string;
+}
+
+/**
+ * Turn the booking engine's stable error codes into clear next steps for a
+ * salon manager. Preserve the server detail (such as working hours or a leave
+ * reason) and add a concise action instead of exposing an internal code.
+ */
+export function getWalkInBookingErrorFeedback(
+  code?: string,
+  serverMessage?: string
+): WalkInBookingErrorFeedback {
+  const feedbackByCode: Record<string, { title: string; action: string }> = {
+    SLOT_ALREADY_TAKEN: {
+      title: 'این ساعت با نوبت دیگری تداخل دارد',
+      action: 'ساعت دیگری انتخاب کنید یا متخصص دیگری را برگزینید.',
+    },
+    SLOT_UNAVAILABLE: {
+      title: 'در این ساعت متخصص واجد شرایط خالی نیست',
+      action: 'ساعت دیگری انتخاب کنید یا خدمت را به متخصص واجد شرایط دیگری بسپارید.',
+    },
+    OUTSIDE_WORKING_HOURS: {
+      title: 'زمان انتخابی خارج از برنامه کاری است',
+      action: 'زمان را طوری تغییر دهید که تمام مدت خدمت داخل ساعات کاری متخصص و سالن باشد.',
+    },
+    SCHEDULE_EXCEPTION_BLOCKED: {
+      title: 'برای این بازه تعطیلی یا مرخصی ثبت شده است',
+      action: 'تاریخ یا ساعت دیگری انتخاب کنید یا متخصص دیگری را برگزینید.',
+    },
+    STAFF_NOT_ELIGIBLE_FOR_SERVICE: {
+      title: 'این خدمت به متخصص انتخابی تخصیص داده نشده است',
+      action: 'خدمت دیگری انتخاب کنید یا تخصیص این خدمت را در بخش متخصصان بررسی کنید.',
+    },
+    WORKING_HOURS_NOT_CONFIGURED: {
+      title: 'برنامه کاری این روز تنظیم نشده است',
+      action: 'ابتدا ساعات کاری سالن را در تنظیمات تکمیل کنید.',
+    },
+    SALON_CLOSED: {
+      title: 'سالن در این روز تعطیل است',
+      action: 'روز دیگری انتخاب کنید یا برنامه کاری سالن را بررسی کنید.',
+    },
+    PAST_DATE_NOT_ALLOWED: {
+      title: 'امکان ثبت نوبت در تاریخ گذشته وجود ندارد',
+      action: 'تاریخ امروز یا یکی از روزهای آینده را انتخاب کنید.',
+    },
+    PAST_TIME_NOT_ALLOWED: {
+      title: 'ساعت انتخابی برای امروز گذشته است',
+      action: 'ساعتی بعد از زمان فعلی انتخاب کنید.',
+    },
+    DUPLICATE_BOOKING: {
+      title: 'این نوبت قبلاً ثبت شده است',
+      action: 'فهرست نوبت‌ها را بررسی کنید و از ثبت دوباره همان نوبت خودداری کنید.',
+    },
+    DATABASE_UNAVAILABLE: {
+      title: 'ذخیره‌سازی موقتاً در دسترس نیست',
+      action: 'نوبت ثبت نشده است؛ اتصال سامانه را بررسی و بعداً دوباره تلاش کنید.',
+    },
+    TIMEOUT: {
+      title: 'پاسخ سرور دریافت نشد',
+      action: 'پیش از تلاش دوباره، فهرست نوبت‌ها را بررسی کنید تا ثبت تکراری انجام نشود.',
+    },
+    NETWORK_ERROR: {
+      title: 'ارتباط با سرور برقرار نشد',
+      action: 'اتصال اینترنت را بررسی و وضعیت نوبت را در فهرست نوبت‌ها کنترل کنید.',
+    },
+  };
+
+  const matched = code ? feedbackByCode[code] : undefined;
+  const detail = serverMessage?.trim();
+  if (!matched) {
+    return {
+      title: 'ثبت نوبت ناموفق بود',
+      message: detail || 'امکان ثبت نوبت وجود ندارد. اطلاعات را بررسی و دوباره تلاش کنید.',
+    };
+  }
+
+  return {
+    title: matched.title,
+    message: [detail, matched.action].filter(Boolean).join(' '),
+  };
+}
+
 export interface WalkInValues {
   clientName: string;
   clientPhone: string;
