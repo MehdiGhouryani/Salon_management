@@ -776,6 +776,65 @@ describe('Appointments pagination & overview (Phase 10, integration)', () => {
 });
 
 describe('Status transitions & manual booking (Phase 10, integration)', () => {
+  it('returns live manager slots and excludes the appointment being edited even when online booking is disabled', async () => {
+    const date = shiftIsoDate(STATUS_BOOKING_DATE, 35);
+    const created = await bookingService.createBooking({
+      salonId: 'sal-101',
+      serviceId: 'srv-101',
+      staffId: 'stf-101',
+      bookingDate: date,
+      bookingTime: '11:00',
+      clientName: 'تست ظرفیت ویرایش نوبت',
+      clientPhone: '09362000118',
+      ipAddress: '127.0.0.1',
+      userAgent: 'manager-availability-test',
+    });
+
+    const profileBefore = await fetch(`${baseUrl}/api/salon/sal-101/profile`, {
+      headers: authHeaders(ownerToken),
+    });
+    const previousOnlineBooking = (await profileBefore.json()).salon.onlineBookingEnabled;
+    const disabled = await fetch(`${baseUrl}/api/salon/sal-101/profile`, {
+      method: 'PATCH',
+      headers: authHeaders(ownerToken),
+      body: JSON.stringify({ onlineBookingEnabled: false }),
+    });
+    expect(disabled.status).toBe(200);
+
+    try {
+      const managerAvailabilityUrl = `${baseUrl}/api/salon/sal-101/appointments/availability`;
+      const query = new URLSearchParams({
+        serviceId: 'srv-101',
+        date,
+        staffId: 'stf-101',
+      });
+      const occupiedResponse = await fetch(`${managerAvailabilityUrl}?${query}`, {
+        headers: authHeaders(ownerToken),
+      });
+      expect(occupiedResponse.status).toBe(200);
+      const occupied = await occupiedResponse.json();
+      expect(occupied.slots.find((slot: any) => slot.time === '11:00')?.available).toBe(false);
+
+      query.set('excludeAppointmentId', created.appointment.id);
+      const editingResponse = await fetch(`${managerAvailabilityUrl}?${query}`, {
+        headers: authHeaders(ownerToken),
+      });
+      expect(editingResponse.status).toBe(200);
+      const editing = await editingResponse.json();
+      expect(editing.slots.find((slot: any) => slot.time === '11:00')).toMatchObject({
+        available: true,
+        staffId: 'stf-101',
+      });
+    } finally {
+      const restored = await fetch(`${baseUrl}/api/salon/sal-101/profile`, {
+        method: 'PATCH',
+        headers: authHeaders(ownerToken),
+        body: JSON.stringify({ onlineBookingEnabled: previousOnlineBooking }),
+      });
+      expect(restored.status).toBe(200);
+    }
+  });
+
   it('saves internal appointment notes without changing the booked date or time', async () => {
     const created = await bookingService.createBooking({
       salonId: 'sal-101', serviceId: 'srv-101', staffId: 'stf-101',

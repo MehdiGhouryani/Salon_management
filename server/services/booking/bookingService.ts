@@ -122,7 +122,8 @@ export const bookingService = {
     salonId: string,
     serviceId: string,
     dateStr: string,
-    staffId?: string
+    staffId?: string,
+    excludeAppointmentId?: string
   ): Promise<{
     isOpen: boolean;
     reason?: string;
@@ -254,7 +255,9 @@ export const bookingService = {
     const existingAppointments = await appointmentRepository.findBySalonId(salonId, {
       date: canonicalDate,
     });
-    const activeAppointments = existingAppointments.filter((appointment) => appointment.status !== 'cancelled');
+    const activeAppointments = existingAppointments.filter((appointment) => (
+      appointment.status !== 'cancelled' && appointment.id !== excludeAppointmentId
+    ));
     const appointmentsByStaff = new Map<string, DbAppointment[]>();
     for (const appointment of activeAppointments) {
       const current = appointmentsByStaff.get(appointment.staff_id);

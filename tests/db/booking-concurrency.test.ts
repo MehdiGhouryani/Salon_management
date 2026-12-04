@@ -43,6 +43,41 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL booking concurrency (real transac
     expect(await db.staffRepository.findAssignedStaffIds([], db.fixtures.serviceId)).toEqual(new Set());
   });
 
+  it('availability ignores only the appointment being edited', async () => {
+    const date = shiftIsoDate(BOOKING_DATE, 56);
+    const created = await db.bookingService.createBooking({
+      salonId: db.fixtures.salonId,
+      serviceId: db.fixtures.serviceId,
+      staffId: db.fixtures.staffId,
+      bookingDate: date,
+      bookingTime: '11:00',
+      clientName: 'تست ظرفیت نوبت جاری',
+      clientPhone: '09370000600',
+      ipAddress: '127.0.0.1',
+      userAgent: 'availability-exclusion-db-test',
+    });
+
+    const occupied = await db.bookingService.calculateAvailability(
+      db.fixtures.salonId,
+      db.fixtures.serviceId,
+      date,
+      db.fixtures.staffId
+    );
+    const forEditing = await db.bookingService.calculateAvailability(
+      db.fixtures.salonId,
+      db.fixtures.serviceId,
+      date,
+      db.fixtures.staffId,
+      created.appointment.id
+    );
+
+    expect(occupied.slots.find((slot: any) => slot.time === '11:00')?.available).toBe(false);
+    expect(forEditing.slots.find((slot: any) => slot.time === '11:00')).toMatchObject({
+      available: true,
+      staffId: db.fixtures.staffId,
+    });
+  });
+
   it('booking without a selected specialist chooses a service-assigned active specialist', async () => {
     const created = await db.bookingService.createBooking({
       salonId: db.fixtures.salonId,

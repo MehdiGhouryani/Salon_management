@@ -72,6 +72,70 @@ salonAppointmentsRouter.get('/appointments', async (req: Request, res: Response)
 });
 
 /**
+ * GET /api/salon/:salonId/appointments/availability
+ * Returns live manager-side slots, excluding only the appointment being edited.
+ */
+salonAppointmentsRouter.get(
+  '/appointments/availability',
+  requireSalonPermission('manage_calendar'),
+  async (req: Request, res: Response): Promise<void> => {
+    const salonId = String(req.params.salonId);
+    const serviceId = String(req.query.serviceId || '');
+    const date = String(req.query.date || '');
+    const staffId = String(req.query.staffId || '');
+    const excludeAppointmentId = req.query.excludeAppointmentId
+      ? String(req.query.excludeAppointmentId)
+      : undefined;
+
+    if (!serviceId || !date || !staffId) {
+      res.status(400).json({
+        error: 'MISSING_PARAMETERS',
+        message: 'شناسه خدمت، تاریخ و متخصص برای بررسی ظرفیت الزامی هستند.',
+      });
+      return;
+    }
+
+    try {
+      if (excludeAppointmentId) {
+        const current = await appointmentRepository.findById(excludeAppointmentId);
+        if (!current || current.salon_id !== salonId) {
+          res.status(404).json({
+            error: 'APPOINTMENT_NOT_FOUND',
+            message: 'نوبت مورد ویرایش در این سالن یافت نشد.',
+          });
+          return;
+        }
+        if (current.service_id !== serviceId) {
+          res.status(400).json({
+            error: 'APPOINTMENT_SERVICE_MISMATCH',
+            message: 'خدمت درخواست‌شده با خدمت نوبت مورد ویرایش مطابقت ندارد.',
+          });
+          return;
+        }
+      }
+
+      const availability = await bookingService.calculateAvailability(
+        salonId,
+        serviceId,
+        date,
+        staffId,
+        excludeAppointmentId
+      );
+
+      res.status(200).json({ success: true, ...availability });
+    } catch (err: any) {
+      const statusCode = typeof err?.statusCode === 'number' ? err.statusCode : 500;
+      res.status(statusCode).json({
+        error: err?.code || 'AVAILABILITY_CALCULATION_ERROR',
+        message: statusCode >= 500
+          ? safeInternalErrorMessage(err)
+          : err?.message || 'خطا در بررسی ساعت‌های آزاد.',
+      });
+    }
+  }
+);
+
+/**
  * GET /api/salon/:salonId/appointments/:appointmentId
  * Retrieves detailed appointment by ID
  */

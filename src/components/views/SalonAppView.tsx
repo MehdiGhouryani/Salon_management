@@ -314,21 +314,21 @@ export const SalonAppView: React.FC = () => {
     return true;
   };
 
-  // Keep the existing appointment date unless the UI explicitly adds date editing.
-  // Schedule changes and notes are persisted together; note-only edits use their
-  // own endpoint so they do not get blocked by past-slot schedule validation.
+  // Date, time and specialist edits use the shared atomic reschedule engine.
+  // Note-only edits use their own endpoint and do not trigger schedule validation.
   const handleSaveBooking = async (b: CustomerBooking, changes: BookingChanges): Promise<boolean> => {
     if (!isDemoMode) {
       const currentStaffId = b.staffId || ops.staff.find((st) => st.name === b.staffName)?.id || '';
       const nextStaffId = changes.staffId || currentStaffId;
       const staffChanged = nextStaffId !== currentStaffId;
-      const scheduleChanged = changes.time !== b.time || staffChanged;
+      const dateChanged = changes.date !== b.date;
+      const scheduleChanged = dateChanged || changes.time !== b.time || staffChanged;
       const notesChanged = changes.notes !== (b.notes || '');
 
       if (scheduleChanged) {
         const result = await ops.rescheduleAppointment(
           b.id,
-          b.date,
+          changes.date,
           changes.time,
           nextStaffId || undefined,
           notesChanged ? changes.notes : undefined
@@ -350,7 +350,7 @@ export const SalonAppView: React.FC = () => {
           ...b,
           staffId: savedStaffId || undefined,
           staffName: savedStaffName,
-          date: updated?.date || b.date,
+          date: updated?.date || changes.date,
           time: updated?.time || changes.time,
           price: updated?.price ?? b.price,
           notes: updated?.notes !== undefined
@@ -742,6 +742,7 @@ export const SalonAppView: React.FC = () => {
         onSettle={handleSettle}
         onCancel={handleCancel}
         onSave={handleSaveBooking}
+        onLoadAvailability={!isDemoMode ? ops.loadBookingAvailability : undefined}
         onSms={handleSms}
         smsEnabled={isDemoMode}
       />

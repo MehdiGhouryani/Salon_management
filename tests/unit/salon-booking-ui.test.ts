@@ -9,6 +9,7 @@ import {
 } from '../../src/components/salon/WalkInSheet';
 import {
   BookingDetailSheet,
+  getAvailableBookingSlots,
   getBookingStaffOptions,
 } from '../../src/components/salon/BookingDetailSheet';
 import { TodayTab } from '../../src/components/salon/TodayTab';
@@ -246,5 +247,30 @@ describe('booking reschedule specialist selection', () => {
     );
 
     expect(options).toEqual([{ value: 'staff-legacy', label: 'متخصص قدیمی' }]);
+  });
+});
+
+
+describe('live booking availability options', () => {
+  it('only exposes slots that the server marks as available', () => {
+    const slots = getAvailableBookingSlots({
+      isOpen: true,
+      date: '2026-12-12',
+      dayOfWeek: 0,
+      dayName: 'شنبه',
+      serviceDurationMinutes: 60,
+      serviceName: 'خدمت آزمایشی',
+      servicePrice: 500000,
+      slots: [
+        { time: '09:00', endTime: '10:00', available: false, conflictReason: 'رزرو شده' },
+        { time: '09:30', endTime: '10:30', available: true, durationMinutes: 60, price: 500000 },
+      ],
+    });
+
+    expect(slots.map((slot) => slot.time)).toEqual(['09:30']);
+  });
+
+  it('returns no selectable times when availability has not loaded', () => {
+    expect(getAvailableBookingSlots(null)).toEqual([]);
   });
 });

@@ -15,6 +15,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../api/client';
 import type { CustomerBooking } from '../types/admin';
+import type {
+  BookingAvailability,
+  BookingAvailabilityRequest,
+  BookingAvailabilityResult,
+} from '../types/booking';
 import { normalizeBookingDate } from '../utils/booking';
 import type { SalonServiceItem, SalonStaffItem, SalonStaffServiceAssignment } from '../mock/salonDirectoryData';
 
@@ -484,6 +489,33 @@ export function useSalonOps(salonId: string, enabled: boolean) {
     [salonId, loadStats, refreshCalendarAppointments]
   );
 
+  const loadBookingAvailability = useCallback(
+    async (request: BookingAvailabilityRequest): Promise<BookingAvailabilityResult> => {
+      if (!salonId || !enabled) {
+        return { ok: false, message: 'اطلاعات سالن برای بررسی ظرفیت در دسترس نیست.' };
+      }
+
+      const qs = new URLSearchParams({
+        serviceId: request.serviceId,
+        date: request.date,
+        staffId: request.staffId,
+        excludeAppointmentId: request.excludeAppointmentId,
+      });
+      try {
+        const availability = await api.get<BookingAvailability>(
+          `/api/salon/${encodeURIComponent(salonId)}/appointments/availability?${qs.toString()}`
+        );
+        return { ok: true, availability };
+      } catch (err) {
+        return {
+          ok: false,
+          message: safeError(err, 'بررسی ساعت‌های آزاد ناموفق بود.'),
+        };
+      }
+    },
+    [salonId, enabled]
+  );
+
   const rescheduleAppointment = useCallback(
     async (
       appointmentId: string,
@@ -736,6 +768,7 @@ export function useSalonOps(salonId: string, enabled: boolean) {
     loadCustomers,
     // mutations
     updateAppointmentStatus,
+    loadBookingAvailability,
     rescheduleAppointment,
     updateAppointmentNotes,
     createManualBooking,

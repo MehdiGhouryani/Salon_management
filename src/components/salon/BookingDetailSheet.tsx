@@ -9,12 +9,42 @@ import { Input } from '../ui/Input';
 import { Select } from '../ui/Select';
 import { formatNumber, shortDate } from '../../utils/formatters';
 import { SLOTS } from '../../utils/booking';
+import type {
+  BookingAvailability,
+  BookingAvailabilityRequest,
+  BookingAvailabilityResult,
+  BookingAvailabilitySlot,
+} from '../../types/booking';
 
 export interface BookingChanges {
+  date: string;
   time: string;
   staffId: string;
   staffName: string;
   notes: string;
+}
+
+function getTodayInTehranIso(): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    calendar: 'gregory',
+    timeZone: 'Asia/Tehran',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+function getBookingDateInputValue(value: string): string {
+  const match = /^(\\d{4}-\\d{2}-\\d{2})(?:$|T)/.exec(String(value || '').trim());
+  return match?.[1] || getTodayInTehranIso();
+}
+
+export function getAvailableBookingSlots(
+  availability: BookingAvailability | null | undefined
+): BookingAvailabilitySlot[] {
+  return availability?.slots.filter((slot) => slot.available) ?? [];
 }
 
 interface BookingDetailSheetProps {
@@ -25,6 +55,7 @@ interface BookingDetailSheetProps {
   onSettle: (b: CustomerBooking) => void | Promise<void>;
   onCancel: (b: CustomerBooking) => void | Promise<void>;
   onSave: (b: CustomerBooking, changes: BookingChanges) => boolean | Promise<boolean>;
+  onLoadAvailability?: (request: BookingAvailabilityRequest) => Promise<BookingAvailabilityResult>;
   onSms: (b: CustomerBooking) => void;
   smsEnabled?: boolean;
 }
@@ -80,14 +111,20 @@ export const BookingDetailSheet: React.FC<BookingDetailSheetProps> = ({
   onSettle,
   onCancel,
   onSave,
+  onLoadAvailability,
   onSms,
   smsEnabled = true,
 }) => {
+  const [bookingDate, setBookingDate] = useState('');
   const [time, setTime] = useState('');
   const [staffId, setStaffId] = useState('');
   const [notes, setNotes] = useState('');
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [availability, setAvailability] = useState<BookingAvailability | null>(null);
+  const [availabilityLoading, setAvailabilityLoading] = useState(false);
+  const [availabilityError, setAvailabilityError] = useState('');
+  const availabilityRequest = React.useRef(0);
 
   const currentStaffId = booking
     ? booking.staffId || staff.find((member) => member.name === booking.staffName)?.id || ''
@@ -95,19 +132,81 @@ export const BookingDetailSheet: React.FC<BookingDetailSheetProps> = ({
 
   useEffect(() => {
     if (!booking) return;
+    setBookingDate(getBookingDateInputValue(booking.date));
     setTime(booking.time);
     setStaffId(currentStaffId);
     setNotes(booking.notes || '');
     setConfirmCancel(false);
-  }, [booking?.id, currentStaffId]);
+    setAvailability(null);
+    setAvailabilityError('');
+  }, [booking?.id, booking?.date, booking?.time, booking?.staffId, booking?.notes, currentStaffId]);
+
+  useEffect(() => {
+    if (!booking || booking.status !== 'confirmed' || !onLoadAvailability) {
+      setAvailability(null);
+      setAvailabilityLoading(false);
+      setAvailabilityError('');
+      return;
+    }
+    if (!booking.serviceId || !bookingDate || !staffId) {
+      setAvailability(null);
+      setAvailabilityLoading(false);
+      setAvailabilityError('اطلاعات خدمت یا متخصص برای بررسی ساعت‌های آزاد کامل نیست.');
+      return;
+    }
+
+    const requestId = ++availabilityRequest.current;
+    setAvailability(null);
+    setAvailabilityLoading(true);
+    setAvailabilityError('');
+
+    void onLoadAvailability({
+      serviceId: booking.serviceId,
+      date: bookingDate,
+      staffId,
+      excludeAppointmentId: booking.id,
+    }).then((result) => {
+      if (requestId !== availabilityRequest.current) return;
+      if (!result.ok || !result.availability) {
+        setAvailabilityError(result.message || 'بررسی ساعت‌های آزاد ناموفق بود.');
+        return;
+      }
+
+      setAvailability(result.availability);
+    }).catch(() => {
+      if (requestId === availabilityRequest.current) {
+        setAvailabilityError('ارتباط با سامانه برای بررسی ساعت‌های آزاد برقرار نشد.');
+      }
+    }).finally(() => {
+      if (requestId === availabilityRequest.current) setAvailabilityLoading(false);
+    });
+
+    return () => {
+      availabilityRequest.current += 1;
+    };
+  }, [booking?.id, booking?.serviceId, booking?.status, bookingDate, staffId, onLoadAvailability]);
 
   if (!booking) return null;
   const st = STATUS[booking.status];
   const awaitingApproval = booking.status === 'pending';
   const editable = booking.status === 'confirmed';
+  const originalBookingDate = getBookingDateInputValue(booking.date);
   const dirty =
-    time !== booking.time || staffId !== currentStaffId || notes !== (booking.notes || '');
-  const slots = SLOTS.includes(booking.time) ? SLOTS : [booking.time, ...SLOTS];
+    bookingDate !== originalBookingDate ||
+    time !== booking.time ||
+    staffId !== currentStaffId ||
+    notes !== (booking.notes || '');
+  const demoSlots = SLOTS.includes(booking.time) ? SLOTS : [booking.time, ...SLOTS];
+  const availableSlots = getAvailableBookingSlots(availability);
+  const timeOptions = onLoadAvailability
+    ? availableSlots.map((slot) => slot.time)
+    : demoSlots;
+  const selectedAvailabilitySlot = availableSlots.find((slot) => slot.time === time);
+  const scheduleChanged =
+    bookingDate !== originalBookingDate || time !== booking.time || staffId !== currentStaffId;
+  const scheduleValid = !scheduleChanged || !onLoadAvailability || Boolean(
+    !availabilityLoading && selectedAvailabilitySlot
+  );
   const staffOptions = getBookingStaffOptions(booking, staff);
   const selectedStaffName = staff.find((member) => member.id === staffId)?.name || booking.staffName;
 
@@ -115,7 +214,13 @@ export const BookingDetailSheet: React.FC<BookingDetailSheetProps> = ({
     if (saving) return;
     setSaving(true);
     try {
-      await onSave(booking, { time, staffId, staffName: selectedStaffName, notes });
+      await onSave(booking, {
+        date: bookingDate !== originalBookingDate ? bookingDate : booking.date,
+        time,
+        staffId,
+        staffName: selectedStaffName,
+        notes,
+      });
     } finally {
       setSaving(false);
     }
@@ -210,12 +315,31 @@ export const BookingDetailSheet: React.FC<BookingDetailSheetProps> = ({
 
       {editable && (
         <div className="mt-5 space-y-4">
+          <Input
+            label="تاریخ نوبت"
+            type="date"
+            dir="ltr"
+            value={bookingDate}
+            min={getTodayInTehranIso()}
+            onChange={(e) => setBookingDate(e.target.value)}
+          />
           <fieldset>
             <legend className="text-sm font-medium text-[var(--text-primary)] mb-2">
-              تغییر ساعت
+              ساعت‌های آزاد
             </legend>
-            <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
-              {slots.map((s) => (
+            {availabilityLoading ? (
+              <p className="text-xs text-[var(--text-muted)]" role="status">در حال بررسی ظرفیت این تاریخ…</p>
+            ) : availabilityError ? (
+              <p className="text-xs text-[var(--status-error)]" role="alert">{availabilityError}</p>
+            ) : onLoadAvailability && !availability?.isOpen ? (
+              <p className="text-xs text-[var(--text-muted)]">{availability?.reason || 'برای این تاریخ امکان پذیرش نوبت وجود ندارد.'}</p>
+            ) : timeOptions.length === 0 ? (
+              <p className="text-xs text-[var(--text-muted)]">
+                {availability?.reason || 'برای این متخصص و تاریخ، ساعت آزادی پیدا نشد.'}
+              </p>
+            ) : (
+              <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+              {timeOptions.map((s) => (
                 <button
                   key={s}
                   type="button"
@@ -230,7 +354,16 @@ export const BookingDetailSheet: React.FC<BookingDetailSheetProps> = ({
                   {s}
                 </button>
               ))}
-            </div>
+              </div>
+            )}
+            {selectedAvailabilitySlot && (
+              <p className="mt-2 text-xs text-[var(--text-muted)]">
+                مدت خدمت: {selectedAvailabilitySlot.durationMinutes ?? availability?.serviceDurationMinutes ?? '—'} دقیقه
+                {selectedAvailabilitySlot.price !== undefined && (
+                  <> · مبلغ این متخصص: {formatNumber(selectedAvailabilitySlot.price)} تومان</>
+                )}
+              </p>
+            )}
           </fieldset>
           <Select
             label="پرسنل"
@@ -244,13 +377,21 @@ export const BookingDetailSheet: React.FC<BookingDetailSheetProps> = ({
             onChange={(e) => setNotes(e.target.value)}
             placeholder="مثلاً ترجیح رنگ"
           />
+          {scheduleChanged && availabilityLoading && (
+            <p className="text-xs text-[var(--text-muted)]">برای ذخیره جابه‌جایی، ابتدا بررسی ظرفیت کامل شود.</p>
+          )}
+          {scheduleChanged && !availabilityLoading && onLoadAvailability && !selectedAvailabilitySlot && !availabilityError && (
+            <p className="text-xs text-[var(--status-error)]">
+              برای ذخیره زمان جدید، یکی از ساعت‌های آزاد را انتخاب کنید.
+            </p>
+          )}
           {dirty && (
             <Button
               variant="secondary"
               size="md"
               onClick={handleSave}
               isLoading={saving}
-              disabled={saving}
+              disabled={saving || !scheduleValid}
             >
               ذخیره تغییرات
             </Button>
