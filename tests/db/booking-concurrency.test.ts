@@ -673,7 +673,7 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL booking rules & rollback (Phase 0
     const unchanged = await db.appointmentRepository.findById(created.appointment.id);
     expect(unchanged).toMatchObject({
       status: 'no_show',
-      booking_date_greg: bookingDate,
+      booking_date: bookingDate,
       booking_time: '09:00',
     });
   });
@@ -713,7 +713,7 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL booking rules & rollback (Phase 0
     const unchanged = await db.appointmentRepository.findById(created.appointment.id);
     expect(unchanged).toMatchObject({
       status: 'cancelled',
-      booking_date_greg: bookingDate,
+      booking_date: bookingDate,
       booking_time: '10:00',
     });
   });
