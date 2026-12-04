@@ -21,6 +21,7 @@ import {
   getWalkInBookingErrorFeedback,
 } from '../salon/WalkInSheet';
 import { BookingDetailSheet, BookingChanges } from '../salon/BookingDetailSheet';
+import { SalonReportsView } from '../salon/SalonReportsView';
 import { SubscriptionSheet } from '../salon/SubscriptionSheet';
 import { GatewayId, PlanId } from '../salon/plans';
 import { useSalonOps, type ScheduleExceptionInput } from '../../hooks/useSalonOps';
@@ -171,6 +172,7 @@ export const SalonAppView: React.FC = () => {
     staffId?: string;
   }>({});
   const [selectedBooking, setSelectedBooking] = useState<CustomerBooking | null>(null);
+  const [showReports, setShowReports] = useState(false);
 
   const [selectedPlan, setSelectedPlan] = useState<PlanId>('gold_vip');
   const [selectedGateway, setSelectedGateway] = useState<GatewayId>('zarinpal');
@@ -649,6 +651,12 @@ export const SalonAppView: React.FC = () => {
       supportEnabled={supportEnabled}
     >
       {activeTab === 'appointments' && (
+        !isDemoMode && showReports ? (
+          <SalonReportsView
+            onBack={() => setShowReports(false)}
+            onLoadReport={ops.loadOperationsReport}
+          />
+        ) : (
         <TodayTab
           bookings={isDemoMode ? salonBookings : ops.appointments}
           stats={
@@ -674,6 +682,7 @@ export const SalonAppView: React.FC = () => {
           onOpenBooking={setSelectedBooking}
           onSettle={handleSettle}
           onNewBooking={() => openWalkIn()}
+          onOpenReports={!isDemoMode ? () => setShowReports(true) : undefined}
           onCreateBooking={!isDemoMode
             ? (date, time, staffId) => openWalkIn({ bookingDate: date, bookingTime: time, staffId })
             : undefined}
@@ -687,6 +696,7 @@ export const SalonAppView: React.FC = () => {
           staff={isDemoMode ? [] : ops.staff}
           onLoadCalendarRange={!isDemoMode ? ops.loadCalendarAppointments : undefined}
         />
+        )
       )}
       {activeTab === 'services' && (
         <ServicesTab

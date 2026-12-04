@@ -44,6 +44,7 @@ interface TodayTabProps {
   onOpenBooking: (b: CustomerBooking) => void;
   onSettle: (b: CustomerBooking) => void;
   onNewBooking: () => void;
+  onOpenReports?: () => void;
   /** demo only: jump to the customer site to place an online booking */
   onSimulateOnline?: () => void;
   calendarAppointments?: SalonAppointment[];
@@ -163,6 +164,7 @@ export const TodayTab: React.FC<TodayTabProps> = ({
   onOpenBooking,
   onSettle,
   onNewBooking,
+  onOpenReports,
   onSimulateOnline,
   calendarAppointments,
   calendarLoading = false,
@@ -251,9 +253,16 @@ export const TodayTab: React.FC<TodayTabProps> = ({
           : todayLabelFa()}
         sub={view === 'week' ? 'برنامه کاری متخصص‌ها، تعطیلی‌ها و نوبت‌های ثبت‌شده در بازه هفتگی.' : finding}
         action={
-          <Button size="md" leftIcon={<Plus className="w-4 h-4" />} onClick={onNewBooking}>
-            نوبت حضوری
-          </Button>
+          <div className="flex items-center gap-2">
+            {onOpenReports && (
+              <Button variant="outline" size="md" onClick={onOpenReports}>
+                گزارش‌ها
+              </Button>
+            )}
+            <Button size="md" leftIcon={<Plus className="w-4 h-4" />} onClick={onNewBooking}>
+              نوبت حضوری
+            </Button>
+          </div>
         }
       />
 

@@ -82,6 +82,7 @@ describe('salon booking status UI', () => {
         onOpenBooking: vi.fn(),
         onSettle: vi.fn(),
         onNewBooking: vi.fn(),
+        onOpenReports: vi.fn(),
       })
     );
 
@@ -90,6 +91,7 @@ describe('salon booking status UI', () => {
     expect(html).toContain('عدم مراجعه');
     expect(html).toContain('نیازمند تأیید');
     expect(html).toContain('در انتظار تسویه');
+    expect(html).toContain('گزارش‌ها');
   });
 });
 

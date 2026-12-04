@@ -931,6 +931,70 @@ describe('Status transitions & manual booking (Phase 10, integration)', () => {
     expect(noShowRows.find((row) => row.id === noShow.appointment.id)?.status).toBe('no_show');
   });
 
+  it('returns date-scoped financial totals and specialist performance from the report API', async () => {
+    const date = shiftIsoDate(STATUS_BOOKING_DATE, 42);
+    const createAt = async (time: string, name: string) => bookingService.createBooking({
+      salonId: 'sal-101', serviceId: 'srv-101', staffId: 'stf-101',
+      bookingDate: date, bookingTime: time,
+      clientName: name, clientPhone: '09362000140',
+      ipAddress: '127.0.0.1', userAgent: 'operations-report-test',
+    });
+    const completed = await createAt('10:00', 'گزارش - تکمیل‌شده');
+    const confirmed = await createAt('11:30', 'گزارش - در انتظار تسویه');
+    const cancelled = await createAt('13:00', 'گزارش - لغوشده');
+    const noShow = await createAt('14:30', 'گزارش - عدم مراجعه');
+
+    const changeStatus = (id: string, status: string, reason: string) => fetch(
+      `${baseUrl}/api/salon/sal-101/appointments/${id}/status`,
+      { method: 'PATCH', headers: authHeaders(ownerToken), body: JSON.stringify({ status, reason }) }
+    );
+    expect((await changeStatus(completed.appointment.id, 'completed', 'تسویه آزمایشی')).status).toBe(200);
+    expect((await changeStatus(cancelled.appointment.id, 'cancelled', 'درخواست لغو مشتری')).status).toBe(200);
+    expect((await changeStatus(noShow.appointment.id, 'no_show', 'مشتری مراجعه نکرد')).status).toBe(200);
+
+    const response = await fetch(
+      `${baseUrl}/api/salon/sal-101/reports/operations?from=${date}&to=${date}`,
+      { headers: authHeaders(ownerToken) }
+    );
+    expect(response.status).toBe(200);
+    const report = await response.json();
+    expect(report.range).toEqual({ from: date, to: date });
+    expect(report.summary).toMatchObject({
+      totalAppointments: 4,
+      pendingCount: 0,
+      confirmedCount: 1,
+      completedCount: 1,
+      cancelledCount: 1,
+      noShowCount: 1,
+      collectedRevenue: Number(completed.appointment.price),
+      pendingCollectionRevenue: Number(confirmed.appointment.price),
+      cancelledBookingValue: Number(cancelled.appointment.price),
+      noShowBookingValue: Number(noShow.appointment.price),
+    });
+    expect(report.staff).toHaveLength(1);
+    expect(report.staff[0]).toMatchObject({
+      staffId: 'stf-101',
+      totalAppointments: 4,
+      completedCount: 1,
+      cancelledCount: 1,
+      noShowCount: 1,
+      collectedRevenue: Number(completed.appointment.price),
+    });
+
+    const reversedRange = await fetch(
+      `${baseUrl}/api/salon/sal-101/reports/operations?from=${date}&to=${shiftIsoDate(date, -1)}`,
+      { headers: authHeaders(ownerToken) }
+    );
+    expect(reversedRange.status).toBe(400);
+    expect((await reversedRange.json()).error).toBe('REPORT_DATE_RANGE_OUT_OF_BOUNDS');
+
+    const foreign = await fetch(
+      `${baseUrl}/api/salon/sal-101/reports/operations?from=${date}&to=${date}`,
+      { headers: authHeaders(foreignOwnerToken) }
+    );
+    expect(foreign.status).toBe(403);
+  });
+
   it('invalid transition: completed appointment cannot become cancelled (409)', async () => {
     const created = await bookingService.createBooking({
       salonId: 'sal-101', serviceId: 'srv-101', staffId: 'stf-101',

@@ -106,6 +106,29 @@ export interface SalonCustomer {
   lastVisitAt: string | null;
 }
 
+export interface SalonOperationsReportMetrics {
+  pendingCount: number;
+  confirmedCount: number;
+  completedCount: number;
+  cancelledCount: number;
+  noShowCount: number;
+  collectedRevenue: number;
+  pendingCollectionRevenue: number;
+  cancelledBookingValue: number;
+  noShowBookingValue: number;
+}
+
+export interface SalonOperationsReport {
+  success: boolean;
+  range: { from: string; to: string };
+  summary: SalonOperationsReportMetrics & { totalAppointments: number };
+  staff: Array<SalonOperationsReportMetrics & {
+    staffId: string;
+    staffName: string;
+    totalAppointments: number;
+  }>;
+}
+
 export interface DashboardStats {
   todayAppointments: SalonAppointment[];
   todayAppointmentsCount: number;
@@ -498,6 +521,17 @@ export function useSalonOps(salonId: string, enabled: boolean) {
     [salonId, loadStats, refreshCalendarAppointments]
   );
 
+  const loadOperationsReport = useCallback(
+    async (from: string, to: string): Promise<SalonOperationsReport> => {
+      if (!salonId || !enabled) throw new Error('اطلاعات سالن برای دریافت گزارش در دسترس نیست.');
+      const qs = new URLSearchParams({ from, to });
+      return api.get<SalonOperationsReport>(
+        `/api/salon/${encodeURIComponent(salonId)}/reports/operations?${qs.toString()}`
+      );
+    },
+    [salonId, enabled]
+  );
+
   const loadBookingAvailability = useCallback(
     async (request: BookingAvailabilityRequest): Promise<BookingAvailabilityResult> => {
       if (!salonId || !enabled) {
@@ -777,6 +811,7 @@ export function useSalonOps(salonId: string, enabled: boolean) {
     loadCustomers,
     // mutations
     updateAppointmentStatus,
+    loadOperationsReport,
     loadBookingAvailability,
     rescheduleAppointment,
     updateAppointmentNotes,

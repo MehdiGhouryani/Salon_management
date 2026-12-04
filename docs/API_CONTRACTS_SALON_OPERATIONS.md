@@ -75,6 +75,7 @@ When an appointment is rescheduled, the target specialist's effective duration i
 |---|---|---|---|
 | GET | `/appointments` | membership | filters: `status, date, staffId, search, from, to`; `from/to` are inclusive Gregorian `YYYY-MM-DD`; pagination `limit/offset` (max 200); response `{ appointments, total, limit, offset }` |
 | GET | `/appointments/availability` | `manage_calendar` | live slots for `serviceId, date, staffId`; optional `excludeAppointmentId` removes only the appointment currently being edited; remains available when public online booking is disabled |
+| GET | `/reports/operations` | `manage_calendar` | date-scoped summary of appointment statuses, collected/pending amounts and specialist breakdown; `from`/`to` are required and limited to 366 days |
 | GET | `/appointments/:appointmentId` | membership | single appointment (tenant-scoped) |
 | POST | `/appointments` | `manage_calendar` | manual booking — SAME engine as public booking (schedule rules, eligibility, past-date policy, advisory lock); returns 201 `{ appointment, trackingCode }` |
 | PATCH | `/appointments/:appointmentId/status` | `manage_calendar` | atomic status transition; cancellation requires a 3–500 character reason stored with the appointment; managers can register `no_show`; concurrent/stale updates return `409 INVALID_STATUS_TRANSITION` |
