@@ -60,40 +60,37 @@ test('salon member logs in, reads real dashboard, books walk-in, settles it', as
   });
   expect(hoursRes.status()).toBe(200);
 
-  // Manual walk-in booking through the shared engine
-  page.on('response', (r) => {
-    if (r.url().includes('/appointments') && r.request().method() === 'POST') {
-      r.text().then((t) => console.log('WALKIN RESP:', r.status(), t.slice(0, 160)));
-    }
-    if (r.url().includes('/api/auth/otp/verify')) {
-      console.log('LOGIN VERIFY:', r.status());
-    }
-  });
-  await page.getByRole('button', { name: 'نوبت حضوری', exact: true }).click();
-  const nameInput = page.getByLabel('نام مشتری');
-  await expect(nameInput).toBeVisible({ timeout: 10000 });
-  await nameInput.fill('مشتری حضوری تست');
-  const phoneField = page.getByPlaceholder('09121234567');
-  await phoneField.fill('09362000077');
-
-  // Pick an ELIGIBLE service/staff pair (engine enforces assignments):
-  // srv-101 is assigned to stf-101 'سارا رادمنش'.
-  await page.getByLabel('خدمت').selectOption('srv-104');
-  await page.getByLabel('پرسنل').selectOption({ label: 'الناز افشار' });
-
-  // Choose a future day and a 24-hour start time in the date/time inputs.
+  // Open the Saturday–Friday calendar, move to tomorrow's week, and filter to one specialist.
+  await page.getByRole('button', { name: 'تقویم هفته' }).click();
   const tomorrowIso = new Intl.DateTimeFormat('en-CA', {
     calendar: 'gregory',
     timeZone: 'Asia/Tehran',
   }).format(new Date(Date.now() + 86_400_000));
-  await page.getByLabel('تاریخ نوبت').fill(tomorrowIso);
-  await page.getByLabel('ساعت شروع').fill('14:30');
+  await page.getByRole('button', { name: 'هفته بعد' }).click();
+  await page.getByLabel('فیلتر متخصص تقویم').selectOption({ label: 'الناز افشار' });
 
-  await page.getByRole('button', { name: 'ثبت نوبت', exact: true }).click();
-  await page.waitForTimeout(2000);
+  // Choose the date and start time directly in that day's calendar card.
+  const dayCard = page.getByText(tomorrowIso, { exact: true }).locator('xpath=ancestor::section[1]');
+  await dayCard.getByLabel('ساعت شروع').fill('14:30');
+  await dayCard.getByRole('button', { name: 'ثبت نوبت', exact: true }).click();
+
+  // The existing walk-in sheet receives the selected date, time and specialist.
+  const nameInput = page.getByLabel('نام مشتری');
+  await expect(nameInput).toBeVisible({ timeout: 10000 });
+  await expect(page.getByLabel('تاریخ نوبت')).toHaveValue(tomorrowIso);
+  await expect(page.getByLabel('ساعت شروع').last()).toHaveValue('14:30');
+  await expect(page.getByLabel('پرسنل')).toHaveValue('الناز افشار');
+
+  await nameInput.fill('مشتری تقویم تست');
+  await page.getByPlaceholder('09121234567').fill('09362000077');
+  // Pick a service already assigned to the selected specialist.
+  await page.getByLabel('خدمت').selectOption('srv-104');
+
+  await page.getByRole('button', { name: 'ثبت نوبت', exact: true }).last().click();
+  await expect(page.getByText('مشتری تقویم تست').first()).toBeVisible({ timeout: 15000 });
 
   // The booking appears in the real appointments list (server-persisted)
-  await expect(page.getByText('مشتری حضوری تست').first()).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText('مشتری تقویم تست').first()).toBeVisible({ timeout: 15000 });
 
   // Server truth: the booking exists under the salon scope
   const list = await page.request.get('/api/salon/sal-101/appointments?limit=50');
