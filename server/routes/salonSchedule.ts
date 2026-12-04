@@ -126,7 +126,7 @@ salonScheduleRouter.post(
 
     const hasStartTime = startTime !== undefined && startTime !== null && startTime !== '';
     const hasEndTime = endTime !== undefined && endTime !== null && endTime !== '';
-    const timePattern = /^(?:[01]\\d|2[0-3]):[0-5]\\d$/;
+    const timePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
     if (hasStartTime !== hasEndTime || (hasStartTime && (
       typeof startTime !== 'string' || typeof endTime !== 'string' ||
       !timePattern.test(startTime) || !timePattern.test(endTime) || startTime >= endTime

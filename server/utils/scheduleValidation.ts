@@ -8,7 +8,7 @@ export type WorkingHoursValidation =
   | { valid: true; hours: NormalizedWorkingHour[] }
   | { valid: false; code: string; message: string };
 
-const HH_MM = /^(?:[01]\\d|2[0-3]):[0-5]\\d$/;
+const HH_MM = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 
 export function validateWorkingHoursInput(value: unknown): WorkingHoursValidation {
   if (!Array.isArray(value) || value.length > 7) {
@@ -47,7 +47,7 @@ export function validateWorkingHoursInput(value: unknown): WorkingHoursValidatio
 }
 
 export function isValidIsoDateOnly(value: unknown): value is string {
-  if (typeof value !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const parsed = new Date(`${value}T00:00:00.000Z`);
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
