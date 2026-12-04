@@ -715,6 +715,7 @@ export function useSalonOps(salonId: string, enabled: boolean) {
     // loaders
     reload: loadCore,
     loadAppointments,
+    loadCalendarAppointments,
     loadStats,
     loadCustomers,
     // mutations
