@@ -99,7 +99,9 @@ test('salon member logs in, reads real dashboard, books walk-in, settles it', as
   await expect(nameInput).toBeVisible({ timeout: 10000 });
   await expect(page.getByLabel('تاریخ نوبت')).toHaveValue(tomorrowIso);
   await expect(page.getByLabel('ساعت شروع').last()).toHaveValue('14:30');
-  await expect(page.getByLabel('پرسنل')).toHaveValue('الناز افشار');
+  const staffSelect = page.getByLabel('پرسنل');
+  await expect(staffSelect).toHaveValue('stf-102');
+  await expect(staffSelect.locator('option:checked')).toHaveText('الناز افشار');
 
   await nameInput.fill('مشتری تقویم تست');
   await page.getByPlaceholder('09121234567').fill('09362000077');
