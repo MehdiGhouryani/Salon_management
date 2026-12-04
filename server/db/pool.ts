@@ -39,6 +39,21 @@ export class DatabaseNotConfiguredError extends Error {
   }
 }
 
+/**
+ * PostgreSQL accepts COMMIT after a statement error by completing the
+ * transaction as ROLLBACK. This error prevents callers from receiving a
+ * successful callback result when PostgreSQL persisted none of its writes.
+ */
+export class DatabaseTransactionAbortedError extends Error {
+  readonly statusCode = 500;
+  readonly code = 'DATABASE_TRANSACTION_ABORTED';
+
+  constructor() {
+    super('PostgreSQL rolled back the transaction after a failed statement.');
+    this.name = 'DatabaseTransactionAbortedError';
+  }
+}
+
 let activePool: pg.Pool | null = null;
 
 const mockQueryResult: QueryResult<any> = {
@@ -188,7 +203,10 @@ export async function withTransaction<T>(
     try {
       await client.query('BEGIN');
       const result = await callback(client);
-      await client.query('COMMIT');
+      const commitResult = await client.query('COMMIT');
+      if (commitResult.command !== 'COMMIT') {
+        throw new DatabaseTransactionAbortedError();
+      }
       return result;
     } catch (err) {
       try {

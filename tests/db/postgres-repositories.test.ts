@@ -200,6 +200,33 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL repositories — migrations & per
     expect(left.rows.length).toBe(0); // rollback really rolled back
   });
 
+  it('rejects a swallowed SQL error when PostgreSQL turns COMMIT into ROLLBACK', async () => {
+    await expect(
+      db.withTransaction(async (client: any) => {
+        await client.query(
+          `INSERT INTO services (id, salon_id, name, category, category_label, price, duration_minutes, is_active)
+           VALUES ('t3-srv-swallowed-error', $1, 'خدمت نباید ذخیره شود', 'hair', 'مو', 100000, 30, true)`,
+          [db.fixtures.salonId]
+        );
+
+        // PostgreSQL marks the transaction as failed. Swallowing this
+        // statement error used to make withTransaction return a false success
+        // even though COMMIT was actually completed as ROLLBACK.
+        await client.query('SELECT 1 / 0').catch(() => undefined);
+        return { saved: true };
+      })
+    ).rejects.toMatchObject({
+      name: 'DatabaseTransactionAbortedError',
+      code: 'DATABASE_TRANSACTION_ABORTED',
+      statusCode: 500,
+    });
+
+    const left = await db.raw.query(
+      `SELECT id FROM services WHERE id = 't3-srv-swallowed-error'`
+    );
+    expect(left.rows).toHaveLength(0);
+  });
+
   it('enforces uq_staff_slot: exact duplicate slot insert is rejected with 23505', async () => {
     // One existing appointment 10:00-11:00 for the fixture staff (created above)
     let pgError: any = null;

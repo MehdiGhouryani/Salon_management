@@ -796,7 +796,7 @@ export const bookingService = {
           ...(staffChanged ? { newPrice: terms.price } : {}),
           durationMinutes: terms.durationMinutes,
         },
-      }, txClient).catch(() => {});
+      }, txClient);
 
       return moved;
     };
