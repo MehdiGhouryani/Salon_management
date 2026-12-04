@@ -47,6 +47,11 @@ export interface SalonAppointment extends CustomerBooking {
   paymentStatus?: string;
 }
 
+export interface SalonRescheduleResult {
+  ok: boolean;
+  appointment?: SalonAppointment;
+}
+
 export interface SalonWorkingHour {
   id: string;
   staff_id: string | null;
@@ -371,6 +376,8 @@ export function useSalonOps(salonId: string, enabled: boolean) {
         trackingCode: a.trackingCode ?? a.tracking_code ?? '',
         salonId: a.salonId ?? a.salon_id ?? salonId,
         salonName: a.salonName ?? '',
+        serviceId: a.serviceId ?? a.service_id ?? '',
+        staffId: a.staffId ?? a.staff_id ?? '',
         serviceName: a.serviceName ?? a.service_name ?? a.serviceId ?? a.service_id ?? '',
         serviceCategory: a.serviceCategory ?? '',
         staffName: a.staffName ?? a.staff_name ?? a.staffId ?? a.staff_id ?? '',
@@ -484,19 +491,27 @@ export function useSalonOps(salonId: string, enabled: boolean) {
       newTime: string,
       newStaffId?: string,
       notes?: string
-    ): Promise<boolean> => {
+    ): Promise<SalonRescheduleResult> => {
       try {
-        await api.patch(`/api/salon/${salonId}/appointments/${appointmentId}/reschedule`, {
-          bookingDate: newDate,
-          bookingTime: newTime,
-          staffId: newStaffId,
-          ...(notes !== undefined ? { notes } : {}),
-        });
+        const response = await api.patch<{ appointment?: Record<string, any> }>(
+          `/api/salon/${salonId}/appointments/${appointmentId}/reschedule`,
+          {
+            bookingDate: newDate,
+            bookingTime: newTime,
+            staffId: newStaffId,
+            ...(notes !== undefined ? { notes } : {}),
+          }
+        );
         await Promise.all([loadStats(), refreshCalendarAppointments()]);
-        return true;
+        return {
+          ok: true,
+          appointment: response.appointment
+            ? mapAppointmentRow(response.appointment, salonId)
+            : undefined,
+        };
       } catch (err) {
         setError(safeError(err, 'خطا در جابجایی نوبت.'));
-        return false;
+        return { ok: false };
       }
     },
     [salonId, loadStats, refreshCalendarAppointments]

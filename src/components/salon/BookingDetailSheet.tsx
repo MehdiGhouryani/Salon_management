@@ -12,6 +12,7 @@ import { SLOTS } from '../../utils/booking';
 
 export interface BookingChanges {
   time: string;
+  staffId: string;
   staffName: string;
   notes: string;
 }
@@ -36,6 +37,34 @@ const STATUS: Record<CustomerBooking['status'], { label: string; variant: 'warni
   no_show: { label: 'مراجعه نکرد', variant: 'neutral' },
 };
 
+export function getBookingStaffOptions(
+  booking: Pick<CustomerBooking, 'serviceId' | 'staffId' | 'staffName'>,
+  staff: SalonStaffItem[]
+): Array<{ value: string; label: string }> {
+  const currentStaffId = booking.staffId || staff.find((member) => member.name === booking.staffName)?.id || '';
+  const eligibleStaff = staff.filter((member) => (
+    member.id === currentStaffId ||
+    member.isActive !== false &&
+      (!booking.serviceId || member.assignedServiceIds === undefined ||
+        member.assignedServiceIds.includes(booking.serviceId))
+  ));
+  const nameCounts = new Map<string, number>();
+  for (const member of staff) {
+    nameCounts.set(member.name, (nameCounts.get(member.name) || 0) + 1);
+  }
+
+  const options = eligibleStaff.map((member) => ({
+    value: member.id,
+    label: (nameCounts.get(member.name) || 0) > 1
+      ? `${member.name} · ${member.specialty || member.role}`
+      : member.name,
+  }));
+  if (currentStaffId && !options.some((option) => option.value === currentStaffId)) {
+    options.unshift({ value: currentStaffId, label: booking.staffName || 'متخصص فعلی' });
+  }
+  return options;
+}
+
 const Fact: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
   <div className="flex items-baseline justify-between gap-4 py-2.5 border-b border-[var(--border-subtle)] last:border-b-0">
     <dt className="text-[13px] text-[var(--text-secondary)]">{label}</dt>
@@ -55,35 +84,38 @@ export const BookingDetailSheet: React.FC<BookingDetailSheetProps> = ({
   smsEnabled = true,
 }) => {
   const [time, setTime] = useState('');
-  const [staffName, setStaffName] = useState('');
+  const [staffId, setStaffId] = useState('');
   const [notes, setNotes] = useState('');
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  const currentStaffId = booking
+    ? booking.staffId || staff.find((member) => member.name === booking.staffName)?.id || ''
+    : '';
+
   useEffect(() => {
     if (!booking) return;
     setTime(booking.time);
-    setStaffName(booking.staffName);
+    setStaffId(currentStaffId);
     setNotes(booking.notes || '');
     setConfirmCancel(false);
-  }, [booking?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [booking?.id, currentStaffId]);
 
   if (!booking) return null;
   const st = STATUS[booking.status];
   const awaitingApproval = booking.status === 'pending';
   const editable = booking.status === 'confirmed';
   const dirty =
-    time !== booking.time || staffName !== booking.staffName || notes !== (booking.notes || '');
+    time !== booking.time || staffId !== currentStaffId || notes !== (booking.notes || '');
   const slots = SLOTS.includes(booking.time) ? SLOTS : [booking.time, ...SLOTS];
-  const staffOptions = staff.some((s) => s.name === staffName)
-    ? staff.map((s) => ({ value: s.name, label: s.name }))
-    : [{ value: staffName, label: staffName }, ...staff.map((s) => ({ value: s.name, label: s.name }))];
+  const staffOptions = getBookingStaffOptions(booking, staff);
+  const selectedStaffName = staff.find((member) => member.id === staffId)?.name || booking.staffName;
 
   const handleSave = async () => {
     if (saving) return;
     setSaving(true);
     try {
-      await onSave(booking, { time, staffName, notes });
+      await onSave(booking, { time, staffId, staffName: selectedStaffName, notes });
     } finally {
       setSaving(false);
     }
@@ -202,8 +234,8 @@ export const BookingDetailSheet: React.FC<BookingDetailSheetProps> = ({
           </fieldset>
           <Select
             label="پرسنل"
-            value={staffName}
-            onChange={(e) => setStaffName(e.target.value)}
+            value={staffId}
+            onChange={(e) => setStaffId(e.target.value)}
             options={staffOptions}
           />
           <Input

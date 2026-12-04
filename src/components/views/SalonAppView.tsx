@@ -319,33 +319,55 @@ export const SalonAppView: React.FC = () => {
   // own endpoint so they do not get blocked by past-slot schedule validation.
   const handleSaveBooking = async (b: CustomerBooking, changes: BookingChanges): Promise<boolean> => {
     if (!isDemoMode) {
-      const staffId = changes.staffName
-        ? ops.staff.find((st) => st.name === changes.staffName)?.id
-        : undefined;
-      const scheduleChanged = changes.time !== b.time || changes.staffName !== b.staffName;
+      const currentStaffId = b.staffId || ops.staff.find((st) => st.name === b.staffName)?.id || '';
+      const nextStaffId = changes.staffId || currentStaffId;
+      const staffChanged = nextStaffId !== currentStaffId;
+      const scheduleChanged = changes.time !== b.time || staffChanged;
       const notesChanged = changes.notes !== (b.notes || '');
 
       if (scheduleChanged) {
-        const ok = await ops.rescheduleAppointment(
+        const result = await ops.rescheduleAppointment(
           b.id,
           b.date,
           changes.time,
-          staffId,
+          nextStaffId || undefined,
           notesChanged ? changes.notes : undefined
         );
-        if (!ok) {
+        if (!result.ok) {
           addToast({ type: 'error', title: 'جابجایی نوبت ناموفق بود', message: ops.error });
           return false;
         }
-      } else if (notesChanged) {
-        const ok = await ops.updateAppointmentNotes(b.id, changes.notes);
-        if (!ok) {
-          addToast({ type: 'error', title: 'ذخیره یادداشت ناموفق بود', message: ops.error });
-          return false;
+
+        // Use the committed server snapshot: switching specialist can change the
+        // assigned-service price and duration, so the detail sheet must not keep
+        // showing the pre-move amount.
+        const updated = result.appointment;
+        const savedStaffId = updated?.staffId || nextStaffId;
+        const savedStaffName = ops.staff.find((st) => st.id === savedStaffId)?.name
+          || changes.staffName
+          || b.staffName;
+        setSelectedBooking({
+          ...b,
+          staffId: savedStaffId || undefined,
+          staffName: savedStaffName,
+          date: updated?.date || b.date,
+          time: updated?.time || changes.time,
+          price: updated?.price ?? b.price,
+          notes: updated?.notes !== undefined
+            ? updated.notes || ''
+            : notesChanged ? changes.notes : b.notes,
+        });
+      } else {
+        if (notesChanged) {
+          const ok = await ops.updateAppointmentNotes(b.id, changes.notes);
+          if (!ok) {
+            addToast({ type: 'error', title: 'ذخیره یادداشت ناموفق بود', message: ops.error });
+            return false;
+          }
         }
+        setSelectedBooking({ ...b, ...changes, staffId: currentStaffId || undefined });
       }
 
-      setSelectedBooking({ ...b, ...changes });
       addToast({
         type: 'success',
         title: scheduleChanged ? 'تغییرات نوبت ذخیره شد' : 'یادداشت نوبت ذخیره شد',

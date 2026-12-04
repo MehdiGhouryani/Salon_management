@@ -7,7 +7,10 @@ import {
   getWalkInBookingErrorFeedback,
   getWalkInServicesForStaff,
 } from '../../src/components/salon/WalkInSheet';
-import { BookingDetailSheet } from '../../src/components/salon/BookingDetailSheet';
+import {
+  BookingDetailSheet,
+  getBookingStaffOptions,
+} from '../../src/components/salon/BookingDetailSheet';
 import { TodayTab } from '../../src/components/salon/TodayTab';
 
 function booking(status: CustomerBooking['status']): CustomerBooking {
@@ -193,5 +196,55 @@ describe('walk-in booking error feedback', () => {
 
     expect(feedback.title).toBe('ثبت نوبت ناموفق بود');
     expect(feedback.message).toContain('اطلاعات را بررسی');
+  });
+});
+
+
+describe('booking reschedule specialist selection', () => {
+  it('uses stable specialist IDs and only offers staff assigned to the booked service', () => {
+    const options = getBookingStaffOptions(
+      { serviceId: 'service-1', staffId: 'staff-1', staffName: 'متخصص مشترک' },
+      [
+        {
+          id: 'staff-1',
+          name: 'متخصص مشترک',
+          role: 'متخصص',
+          avatar: '',
+          rating: 5,
+          specialty: 'رنگ مو',
+          assignedServiceIds: ['service-1'],
+        },
+        {
+          id: 'staff-2',
+          name: 'متخصص مشترک',
+          role: 'متخصص',
+          avatar: '',
+          rating: 5,
+          specialty: 'ناخن',
+          assignedServiceIds: ['service-2'],
+        },
+        {
+          id: 'staff-3',
+          name: 'متخصص دیگر',
+          role: 'متخصص',
+          avatar: '',
+          rating: 5,
+          specialty: 'رنگ مو',
+          assignedServiceIds: ['service-1'],
+        },
+      ]
+    );
+
+    expect(options.map((option) => option.value)).toEqual(['staff-1', 'staff-3']);
+    expect(options[0].label).toContain('رنگ مو');
+  });
+
+  it('keeps the existing specialist visible when current assignment metadata is missing', () => {
+    const options = getBookingStaffOptions(
+      { serviceId: 'service-1', staffId: 'staff-legacy', staffName: 'متخصص قدیمی' },
+      []
+    );
+
+    expect(options).toEqual([{ value: 'staff-legacy', label: 'متخصص قدیمی' }]);
   });
 });

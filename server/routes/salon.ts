@@ -214,6 +214,8 @@ salonRouter.get('/dashboard/overview', async (req: Request, res: Response): Prom
       trackingCode: appointment.tracking_code,
       salonId: appointment.salon_id,
       salonName: '',
+      serviceId: appointment.service_id,
+      staffId: appointment.staff_id,
       serviceName: serviceNames.get(appointment.service_id) || appointment.service_id,
       serviceCategory: '',
       staffName: staffNames.get(appointment.staff_id) || appointment.staff_id,

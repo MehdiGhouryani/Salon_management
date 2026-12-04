@@ -765,6 +765,8 @@ describe('Appointments pagination & overview (Phase 10, integration)', () => {
       trackingCode: expect.any(String),
       clientName: expect.any(String),
       clientPhone: expect.any(String),
+      serviceId: expect.any(String),
+      staffId: expect.any(String),
       serviceName: expect.any(String),
       staffName: expect.any(String),
       date: expect.any(String),
