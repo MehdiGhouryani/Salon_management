@@ -8,6 +8,21 @@ export function timeToMinutes(value: string): number {
   return (Number.isFinite(hours) ? hours : 0) * 60 + (Number.isFinite(minutes) ? minutes : 0);
 }
 
+export function isValid24HourTime(value: string): boolean {
+  return /^([01]\\d|2[0-3]):[0-5]\\d$/.test(toLatinDigits(value));
+}
+
+/** Validates a real Gregorian YYYY-MM-DD date, optionally not earlier than a minimum. */
+export function isValidIsoDateOnOrAfter(value: string, minimumDate?: string): boolean {
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  const isRealDate = parsed.getUTCFullYear() === year &&
+    parsed.getUTCMonth() === month - 1 &&
+    parsed.getUTCDate() === day;
+  return isRealDate && (!minimumDate || value >= minimumDate);
+}
+
 /** Labels may be Persian display text or canonical ISO dates from the API. */
 export function isTodayLabel(value: string): boolean {
   if (value.startsWith('امروز')) return true;
