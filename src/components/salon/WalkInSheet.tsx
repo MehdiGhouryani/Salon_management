@@ -27,6 +27,9 @@ interface WalkInSheetProps {
   onClose: () => void;
   services: SalonServiceItem[];
   staff: SalonStaffItem[];
+  initialBookingDate?: string;
+  initialBookingTime?: string;
+  initialStaffId?: string;
   /** returns true when the appointment was really created (the sheet then closes) */
   onSubmit: (v: WalkInValues) => boolean | Promise<boolean>;
 }
@@ -37,16 +40,24 @@ export const WalkInSheet: React.FC<WalkInSheetProps> = ({
   onClose,
   services,
   staff,
+  initialBookingDate,
+  initialBookingTime,
+  initialStaffId,
   onSubmit,
 }) => {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [serviceId, setServiceId] = useState('');
   const [staffName, setStaffName] = useState('');
-  const [time, setTime] = useState('۱۶:۰۰');
-  const [bookingDate, setBookingDate] = useState(() =>
-    new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran' }).format(new Date())
-  );
+  const todayInTehran = new Intl.DateTimeFormat('en-CA', {
+    calendar: 'gregory',
+    timeZone: 'Asia/Tehran',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+  const [time, setTime] = useState('16:00');
+  const [bookingDate, setBookingDate] = useState(todayInTehran);
   const [price, setPrice] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -57,14 +68,16 @@ export const WalkInSheet: React.FC<WalkInSheetProps> = ({
     setName('');
     setPhone('');
     setServiceId(services[0]?.id ?? '');
-    setStaffName(staff[0]?.name ?? '');
-    setTime('۱۶:۰۰');
-    setBookingDate(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran' }).format(new Date()));
+    setStaffName(
+      staff.find((member) => member.id === initialStaffId)?.name ?? staff[0]?.name ?? ''
+    );
+    setTime(toLatinDigits(initialBookingTime || '16:00'));
+    setBookingDate(initialBookingDate || todayInTehran);
     setPrice(services[0] ? String(services[0].price) : '');
     setSubmitted(false);
     setSubmitting(false);
     setSubmitError('');
-  }, [isOpen, services, staff]);
+  }, [isOpen, services, staff, initialBookingDate, initialBookingTime, initialStaffId, todayInTehran]);
 
   const nameError = submitted && !name.trim() ? 'نام مشتری را وارد کنید.' : undefined;
   const phoneError =
@@ -76,13 +89,22 @@ export const WalkInSheet: React.FC<WalkInSheetProps> = ({
   const selectionError = submitted && (!serviceId || !staffName)
     ? 'انتخاب خدمت و متخصص الزامی است.'
     : undefined;
+  const validDate = /^\\d{4}-\\d{2}-\\d{2}$/.test(bookingDate)
+    && !Number.isNaN(Date.parse(bookingDate))
+    && new Date(bookingDate + 'T00:00:00Z').toISOString().slice(0, 10) === bookingDate
+    && bookingDate >= todayInTehran;
+  const dateError = submitted && !validDate
+    ? 'تاریخ معتبر و امروز یا یکی از روزهای آینده را انتخاب کنید.'
+    : undefined;
+  const validTime = /^([01]\\d|2[0-3]):[0-5]\\d$/.test(toLatinDigits(time));
+  const timeError = submitted && !validTime ? 'ساعت معتبر در قالب ۲۴ ساعته وارد کنید.' : undefined;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting) return;
     setSubmitted(true);
     setSubmitError('');
-    if (!name.trim() || !isValidMobile(phone) || !serviceId || !staffName) return;
+    if (!name.trim() || !isValidMobile(phone) || !serviceId || !staffName || !validDate || !validTime) return;
 
     const service = services.find((s) => s.id === serviceId);
     setSubmitting(true);
@@ -169,27 +191,38 @@ export const WalkInSheet: React.FC<WalkInSheetProps> = ({
           />
         </div>
 
-        <fieldset>
-          <Select
+        <fieldset className="space-y-3">
+          <Input
             label="تاریخ نوبت"
+            type="date"
             value={bookingDate}
+            min={todayInTehran}
             onChange={(e) => setBookingDate(e.target.value)}
-            options={[
-              { value: new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran' }).format(new Date()), label: 'امروز' },
-              { value: new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran' }).format(new Date(Date.now() + 86_400_000)), label: 'فردا' },
-              { value: new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran' }).format(new Date(Date.now() + 2 * 86_400_000)), label: 'پس‌فردا' },
-            ]}
+            error={dateError}
+            required
+            dir="ltr"
+            tabularNums
           />
-          <div className="mt-4" />
+          <Input
+            label="ساعت شروع"
+            type="time"
+            value={toLatinDigits(time)}
+            onChange={(e) => setTime(e.target.value)}
+            error={timeError}
+            required
+            dir="ltr"
+            tabularNums
+            helperText="ساعت انتخابی هنگام ثبت، از نظر برنامه کاری و تداخل نوبت‌ها در سرور بررسی می‌شود."
+          />
           <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
             {SLOTS.map((s) => (
               <button
                 key={s}
                 type="button"
-                onClick={() => setTime(s)}
-                aria-pressed={time === s}
+                onClick={() => setTime(toLatinDigits(s))}
+                aria-pressed={toLatinDigits(time) === toLatinDigits(s)}
                 className={`h-10 rounded-xl border text-sm transition-colors cursor-pointer ${
-                  time === s
+                  toLatinDigits(time) === toLatinDigits(s)
                     ? 'border-[var(--text-primary)] bg-[var(--bg-elevated)] text-[var(--text-primary)] font-semibold'
                     : 'border-[var(--border-strong)] text-[var(--text-secondary)] hover:border-[var(--text-muted)]'
                 }`}
