@@ -618,6 +618,14 @@ export const SalonAppView: React.FC = () => {
           onSettle={handleSettle}
           onNewBooking={() => setWalkInOpen(true)}
           onSimulateOnline={isDemoMode ? () => setPersona('salon_website') : undefined}
+          calendarAppointments={isDemoMode ? salonBookings : ops.calendarAppointments}
+          calendarLoading={!isDemoMode && ops.calendarLoading}
+          calendarError={!isDemoMode ? ops.calendarError : ''}
+          workingHours={isDemoMode ? [] : ops.workingHours}
+          staffHours={isDemoMode ? [] : ops.staffHours}
+          exceptions={isDemoMode ? [] : ops.exceptions}
+          staff={isDemoMode ? [] : ops.staff}
+          onLoadCalendarRange={!isDemoMode ? ops.loadCalendarAppointments : undefined}
         />
       )}
       {activeTab === 'services' && (
