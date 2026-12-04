@@ -88,6 +88,56 @@ export interface DatabaseSslSettings {
   sslCa?: string;
 }
 
+export interface DatabasePoolSettings {
+  port: number;
+  poolMin: number;
+  poolMax: number;
+  idleTimeoutMs: number;
+  connectionTimeoutMs: number;
+}
+
+function parseIntegerSetting(
+  env: NodeJS.ProcessEnv,
+  key: string,
+  fallback: number,
+  minimum: number,
+  maximum: number
+): number {
+  const raw = (env[key] || '').trim();
+  if (!raw) return fallback;
+  if (!/^-?\\d+$/.test(raw)) {
+    throw new Error(`[ServerConfig] Invalid ${key}: expected a whole number.`);
+  }
+
+  const parsed = Number(raw);
+  if (!Number.isSafeInteger(parsed) || parsed < minimum || parsed > maximum) {
+    throw new Error(
+      `[ServerConfig] Invalid ${key}: expected an integer between ${minimum} and ${maximum}.`
+    );
+  }
+  return parsed;
+}
+
+/**
+ * Validates PostgreSQL port and pool settings before constructing pg.Pool.
+ * Inconsistent min/max or malformed timeout values should fail at startup,
+ * not surface later as intermittent connection/runtime failures.
+ */
+export function parseDatabasePoolSettings(env: NodeJS.ProcessEnv): DatabasePoolSettings {
+  const port = parseIntegerSetting(env, 'DB_PORT', 5432, 1, 65535);
+  const poolMin = parseIntegerSetting(env, 'DB_POOL_MIN', 2, 0, Number.MAX_SAFE_INTEGER);
+  const poolMax = parseIntegerSetting(env, 'DB_POOL_MAX', 10, 1, Number.MAX_SAFE_INTEGER);
+  const maxTimerMs = 2_147_483_647;
+  const idleTimeoutMs = parseIntegerSetting(env, 'DB_IDLE_TIMEOUT_MS', 30_000, 0, maxTimerMs);
+  const connectionTimeoutMs = parseIntegerSetting(env, 'DB_CONNECTION_TIMEOUT_MS', 5_000, 0, maxTimerMs);
+
+  if (poolMin > poolMax) {
+    throw new Error('[ServerConfig] Invalid DB_POOL_MIN: it cannot be greater than DB_POOL_MAX.');
+  }
+
+  return Object.freeze({ port, poolMin, poolMax, idleTimeoutMs, connectionTimeoutMs });
+}
+
 export function parseDatabaseSslSettings(
   env: NodeJS.ProcessEnv,
   isProduction: boolean
@@ -245,22 +295,12 @@ function parseAndValidateConfig(): ServerConfig {
   }
 
   const dbHost = (process.env.DB_HOST || '').trim();
-  const rawDbPort = process.env.DB_PORT || '5432';
-  const dbPort = parseInt(rawDbPort, 10);
-  if (isNaN(dbPort) || dbPort < 1 || dbPort > 65535) {
-    throw new Error(`[ServerConfig] Invalid DB_PORT: "${rawDbPort}". Must be an integer between 1 and 65535.`);
-  }
-
+  const dbPool = parseDatabasePoolSettings(process.env);
   const dbName = (process.env.DB_NAME || 'nobatara').trim();
   const dbUser = (process.env.DB_USER || 'postgres').trim();
   const dbPassword = process.env.DB_PASSWORD ? process.env.DB_PASSWORD.trim() : undefined;
   const dbSslSettings = parseDatabaseSslSettings(process.env, isProduction);
   const dbSsl = dbSslSettings.ssl;
-
-  const poolMin = parseInt(process.env.DB_POOL_MIN || '2', 10);
-  const poolMax = parseInt(process.env.DB_POOL_MAX || '10', 10);
-  const idleTimeoutMs = parseInt(process.env.DB_IDLE_TIMEOUT_MS || '30000', 10);
-  const connectionTimeoutMs = parseInt(process.env.DB_CONNECTION_TIMEOUT_MS || '5000', 10);
 
   // Database is configured if a connection URL is present or a non-empty DB_HOST is explicitly set
   const isDatabaseConfigured = Boolean(rawDatabaseUrl || dbHost);
@@ -279,17 +319,17 @@ function parseAndValidateConfig(): ServerConfig {
   const database: DatabaseConfig = Object.freeze({
     url: rawDatabaseUrl || undefined,
     host: dbHost || 'localhost',
-    port: dbPort,
+    port: dbPool.port,
     name: dbName,
     user: dbUser,
     password: dbPassword,
     ssl: dbSsl,
     sslRejectUnauthorized: dbSslSettings.sslRejectUnauthorized,
     sslCa: dbSslSettings.sslCa,
-    poolMin: isNaN(poolMin) ? 2 : poolMin,
-    poolMax: isNaN(poolMax) ? 10 : poolMax,
-    idleTimeoutMs: isNaN(idleTimeoutMs) ? 30000 : idleTimeoutMs,
-    connectionTimeoutMs: isNaN(connectionTimeoutMs) ? 5000 : connectionTimeoutMs,
+    poolMin: dbPool.poolMin,
+    poolMax: dbPool.poolMax,
+    idleTimeoutMs: dbPool.idleTimeoutMs,
+    connectionTimeoutMs: dbPool.connectionTimeoutMs,
     isConfigured: isDatabaseConfigured,
   });
 
