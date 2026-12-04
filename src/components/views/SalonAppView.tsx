@@ -161,6 +161,11 @@ export const SalonAppView: React.FC = () => {
   const [subModalOpen, setSubModalOpen] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [walkInOpen, setWalkInOpen] = useState(false);
+  const [walkInDefaults, setWalkInDefaults] = useState<{
+    bookingDate?: string;
+    bookingTime?: string;
+    staffId?: string;
+  }>({});
   const [selectedBooking, setSelectedBooking] = useState<CustomerBooking | null>(null);
 
   const [selectedPlan, setSelectedPlan] = useState<PlanId>('gold_vip');
@@ -174,6 +179,11 @@ export const SalonAppView: React.FC = () => {
   const [salonSettingsSaving, setSalonSettingsSaving] = useState(false);
   const onlineBookingEnabled = isDemoMode ? demoOnlineBookingEnabled : (serverProfile?.onlineBookingEnabled ?? true);
   const smsNotificationEnabled = isDemoMode ? demoSmsNotificationsEnabled : (serverProfile?.smsNotificationsEnabled ?? true);
+
+  const openWalkIn = (defaults: { bookingDate?: string; bookingTime?: string; staffId?: string } = {}) => {
+    setWalkInDefaults(defaults);
+    setWalkInOpen(true);
+  };
 
   const salonBookings = useMemo(
     () =>
@@ -274,10 +284,12 @@ export const SalonAppView: React.FC = () => {
         salonName: currentSalon.name,
         clientName: v.clientName,
         clientPhone: v.clientPhone,
+        serviceId: v.serviceId,
+        staffId: v.staffId,
         serviceName: v.serviceName || 'خدمت حضوری سالن',
         serviceCategory: 'نوبت حضوری سالن',
         staffName: v.staffName || salonDetailed.staff[0]?.name || 'پرسنل سالن',
-        date: 'امروز',
+        date: v.bookingDate,
         time: v.time,
         price: v.price,
         paymentMethod: 'in_person',
@@ -616,7 +628,10 @@ export const SalonAppView: React.FC = () => {
           } : undefined}
           onOpenBooking={setSelectedBooking}
           onSettle={handleSettle}
-          onNewBooking={() => setWalkInOpen(true)}
+          onNewBooking={() => openWalkIn()}
+          onCreateBooking={!isDemoMode
+            ? (date, time, staffId) => openWalkIn({ bookingDate: date, bookingTime: time, staffId })
+            : undefined}
           onSimulateOnline={isDemoMode ? () => setPersona('salon_website') : undefined}
           calendarAppointments={isDemoMode ? salonBookings : ops.calendarAppointments}
           calendarLoading={!isDemoMode && ops.calendarLoading}
@@ -687,6 +702,9 @@ export const SalonAppView: React.FC = () => {
         onClose={() => setWalkInOpen(false)}
         services={activeSalonServices}
         staff={activeSalonStaff}
+        initialBookingDate={walkInDefaults.bookingDate}
+        initialBookingTime={walkInDefaults.bookingTime}
+        initialStaffId={walkInDefaults.staffId}
         onSubmit={handleCreateWalkIn}
       />
       <BookingDetailSheet
