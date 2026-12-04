@@ -73,11 +73,13 @@ When an appointment is rescheduled, the target specialist's effective duration i
 
 | Method | Path | Permission | Notes |
 |---|---|---|---|
-| GET | `/appointments` | membership | filters: `status, date, staffId, search, from, to`; pagination `limit/offset`; response `{ appointments, total, limit, offset }` |
+| GET | `/appointments` | membership | filters: `status, date, staffId, search, from, to`; `from/to` are inclusive Gregorian `YYYY-MM-DD`; pagination `limit/offset` (max 200); response `{ appointments, total, limit, offset }` |
 | GET | `/appointments/:appointmentId` | membership | single appointment (tenant-scoped) |
 | POST | `/appointments` | `manage_calendar` | manual booking — SAME engine as public booking (schedule rules, eligibility, past-date policy, advisory lock); returns 201 `{ appointment, trackingCode }` |
 | PATCH | `/appointments/:appointmentId/status` | `manage_calendar` | transition map enforced — `409 INVALID_STATUS_TRANSITION` for terminal states |
 | PATCH | `/appointments/:appointmentId/reschedule` | `manage_calendar` | single reschedule engine: rules + advisory lock + overlap inside the transaction |
+
+**Date-range and calendar behavior:** `from` and `to` filter the canonical Gregorian booking date inclusively; the response always includes the total matching count so callers can page until the range is complete. The salon manager's weekly calendar uses the Saturday–Friday week in `Asia/Tehran`, requests all pages for the selected week in batches of at most 200, and displays the actual appointments alongside salon/specialist weekly hours and blocking exceptions. This is a schedule/appointment overview, not an availability guarantee: exact free slots still depend on service duration, existing appointments and the server booking rules.
 
 **Transition map:** `pending → confirmed|cancelled|no_show`,
 `confirmed → completed|cancelled|no_show`, `completed/cancelled/no_show` are terminal.
