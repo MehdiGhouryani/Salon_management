@@ -15,6 +15,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../api/client';
 import type { CustomerBooking } from '../types/admin';
+import { normalizeBookingDate } from '../utils/booking';
 import type { SalonServiceItem, SalonStaffItem, SalonStaffServiceAssignment } from '../mock/salonDirectoryData';
 
 export interface SalonProfile {
@@ -140,7 +141,7 @@ function mapAppointmentRow(a: Record<string, any>, salonId: string): SalonAppoin
     staffName: String(a.staffName || a.staff_name || a.staff_id || a.staffId || ''),
     clientName: String(a.client_name || a.clientName || ''),
     clientPhone: String(a.client_phone || a.clientPhone || ''),
-    date: String(a.booking_date_greg || a.booking_date || a.date || ''),
+    date: normalizeBookingDate(a.booking_date_greg ?? a.booking_date ?? a.date ?? ''),
     time: String(a.booking_time || a.time || ''),
     price: Number(a.price ?? 0),
     paymentMethod: 'in_person',
@@ -375,7 +376,7 @@ export function useSalonOps(salonId: string, enabled: boolean) {
         staffName: a.staffName ?? a.staff_name ?? a.staffId ?? a.staff_id ?? '',
         clientName: a.clientName ?? a.client_name ?? '',
         clientPhone: a.clientPhone ?? a.client_phone ?? '',
-        date: a.date ?? a.booking_date ?? data.date ?? '',
+        date: normalizeBookingDate(a.date ?? a.booking_date ?? data.date ?? ''),
         time: a.time ?? a.bookingTime ?? a.booking_time ?? '',
         price: Number(a.price ?? 0),
         paymentMethod: a.paymentMethod ?? a.payment_method ?? 'in_person',
