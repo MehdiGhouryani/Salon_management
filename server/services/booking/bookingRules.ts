@@ -163,28 +163,30 @@ export function assertBookingTimeValidity(bookingTime: string): void {
 }
 
 /**
- * Effective working hours for a staff member on a weekday: staff-level rows
- * override salon-level rows; if nothing is configured the booking FAILS SAFE.
+ * Effective hours are the intersection of salon opening hours and a
+ * specialist's optional weekly override. A specialist may narrow the salon
+ * window or close a day, but cannot open an unconfigured or closed salon day.
  */
 export function effectiveWorkingHours(
   ctx: BookingScheduleContext,
   staffId?: string
 ): { start: string; end: string } | { closed: true } | { unconfigured: true } {
-  if (staffId) {
-    const staffRows = ctx.workingHours.filter((h) => h.staff_id === staffId && h.day_of_week === ctx.weekday);
-    if (staffRows.length > 0) {
-      const row = staffRows[0];
-      return row.is_closed ? { closed: true } : { start: row.start_time, end: row.end_time };
-    }
-  }
+  const salonRow = ctx.workingHours.find(
+    (hour) => hour.staff_id === null && hour.day_of_week === ctx.weekday
+  );
+  if (!salonRow) return { unconfigured: true };
+  if (salonRow.is_closed) return { closed: true };
+  if (!staffId) return { start: salonRow.start_time, end: salonRow.end_time };
 
-  const salonRows = ctx.workingHours.filter((h) => h.staff_id === null && h.day_of_week === ctx.weekday);
-  if (salonRows.length === 0) {
-    // FAIL SAFE (Phase 09): missing schedule configuration never permits a booking.
-    return { unconfigured: true };
-  }
-  const row = salonRows[0];
-  return row.is_closed ? { closed: true } : { start: row.start_time, end: row.end_time };
+  const staffRow = ctx.workingHours.find(
+    (hour) => hour.staff_id === staffId && hour.day_of_week === ctx.weekday
+  );
+  if (!staffRow) return { start: salonRow.start_time, end: salonRow.end_time };
+  if (staffRow.is_closed) return { closed: true };
+
+  const start = staffRow.start_time > salonRow.start_time ? staffRow.start_time : salonRow.start_time;
+  const end = staffRow.end_time < salonRow.end_time ? staffRow.end_time : salonRow.end_time;
+  return start < end ? { start, end } : { closed: true };
 }
 
 /**

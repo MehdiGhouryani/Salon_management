@@ -8,8 +8,8 @@ export interface StaffCapacity {
 
 /**
  * Calculates theoretical capacity from each active specialist's effective
- * schedule. A staff-specific row overrides the salon-wide row; otherwise the
- * salon-wide row is inherited, matching bookingRules.effectiveWorkingHours.
+ * schedule. A staff-specific row narrows (never extends) salon-wide hours,
+ * matching bookingRules.effectiveWorkingHours.
  * Capacity is expressed as average 60-minute slots, not guaranteed bookable slots.
  */
 export function calculateStaffCapacity(
@@ -27,11 +27,16 @@ export function calculateStaffCapacity(
     const salonWide = workingHours.find(
       (row) => row.staff_id === null && row.day_of_week === dayOfWeek
     );
-    const effective = specific ?? salonWide;
-    if (!effective || effective.is_closed) continue;
+    if (!salonWide || salonWide.is_closed || specific?.is_closed) continue;
 
-    const [startHour, startMinute] = effective.start_time.split(':').map(Number);
-    const [endHour, endMinute] = effective.end_time.split(':').map(Number);
+    const startTime = specific && specific.start_time > salonWide.start_time
+      ? specific.start_time
+      : salonWide.start_time;
+    const endTime = specific && specific.end_time < salonWide.end_time
+      ? specific.end_time
+      : salonWide.end_time;
+    const [startHour, startMinute] = startTime.split(':').map(Number);
+    const [endHour, endMinute] = endTime.split(':').map(Number);
     const start = startHour * 60 + startMinute;
     const end = endHour * 60 + endMinute;
     const duration = end - start;

@@ -6,6 +6,7 @@ import { salonRepository } from '../repositories/salonRepository.ts';
 import { staffRepository } from '../repositories/staffRepository.ts';
 import { auditLogRepository } from '../repositories/auditLogRepository.ts';
 import { extractClientIp } from '../services/auth/sessionService.ts';
+import { isValidIsoDateOnly, validateWorkingHoursInput } from '../utils/scheduleValidation.ts';
 
 // Mounted beneath salonRouter; tenant params and parent CSRF/membership gates are inherited.
 export const salonScheduleRouter = express.Router({ mergeParams: true });
@@ -56,33 +57,12 @@ salonScheduleRouter.put(
   requireSalonPermission('manage_settings'),
   async (req: Request, res: Response): Promise<void> => {
     const salonId = String(req.params.salonId);
-    const { hours } = req.body || {};
-
-    if (!Array.isArray(hours)) {
-      res.status(400).json({
-        error: 'INVALID_HOURS_FORMAT',
-        message: 'ساعات کاری باید به صورت آرایه‌ای از روزها ارسال گردد.',
-      });
+    const validation = validateWorkingHoursInput(req.body?.hours);
+    if (!validation.valid) {
+      res.status(400).json({ error: validation.code, message: validation.message });
       return;
     }
-
-    // Validate day of week and times
-    for (const h of hours) {
-      if (h.dayOfWeek < 0 || h.dayOfWeek > 6) {
-        res.status(400).json({
-          error: 'INVALID_DAY_OF_WEEK',
-          message: 'شماره روز هفته باید بین ۰ (شنبه) تا ۶ (جمعه) باشد.',
-        });
-        return;
-      }
-      if (!h.isClosed && h.startTime >= h.endTime) {
-        res.status(400).json({
-          error: 'INVALID_TIME_RANGE',
-          message: 'ساعت شروع کاری باید قبل از ساعت پایان باشد.',
-        });
-        return;
-      }
-    }
+    const hours = validation.hours;
 
     try {
       await salonRepository.setWorkingHours(salonId, hours);
@@ -121,35 +101,80 @@ salonScheduleRouter.post(
   requireSalonPermission('manage_settings'),
   async (req: Request, res: Response): Promise<void> => {
     const salonId = String(req.params.salonId);
-    const { staffId, startDate, endDate, startTime, endTime, reason, exceptionType, isAvailable } = req.body || {};
+    const body = req.body && typeof req.body === 'object' ? req.body as Record<string, unknown> : {};
+    const rawStaffId = body.staffId;
+    const startDate = body.startDate;
+    const endDate = body.endDate;
+    const startTime = body.startTime;
+    const endTime = body.endTime;
+    const rawReason = body.reason;
+    const rawExceptionType = body.exceptionType ?? 'holiday';
+    const rawIsAvailable = body.isAvailable ?? false;
 
-    if (!startDate || !endDate || !reason) {
+    if (!isValidIsoDateOnly(startDate) || !isValidIsoDateOnly(endDate) ||
+        typeof rawReason !== 'string' || !rawReason.trim() || rawReason.trim().length > 255) {
       res.status(400).json({
-        error: 'MISSING_EXCEPTION_FIELDS',
-        message: 'تاریخ شروع، تاریخ پایان و دلیل تعطیلی یا استثنا الزامی هستند.',
+        error: 'INVALID_EXCEPTION_FIELDS',
+        message: 'تاریخ معتبر، دلیل الزامی و حداکثر ۲۵۵ نویسه‌ای لازم است.',
       });
       return;
     }
-
     if (startDate > endDate) {
+      res.status(400).json({ error: 'INVALID_DATE_RANGE', message: 'تاریخ شروع نمی‌تواند پس از تاریخ پایان باشد.' });
+      return;
+    }
+
+    const hasStartTime = startTime !== undefined && startTime !== null && startTime !== '';
+    const hasEndTime = endTime !== undefined && endTime !== null && endTime !== '';
+    const timePattern = /^(?:[01]\\d|2[0-3]):[0-5]\\d$/;
+    if (hasStartTime !== hasEndTime || (hasStartTime && (
+      typeof startTime !== 'string' || typeof endTime !== 'string' ||
+      !timePattern.test(startTime) || !timePattern.test(endTime) || startTime >= endTime
+    ))) {
       res.status(400).json({
-        error: 'INVALID_DATE_RANGE',
-        message: 'تاریخ شروع نمی‌تواند پس از تاریخ پایان باشد.',
+        error: 'INVALID_EXCEPTION_TIME_RANGE',
+        message: 'برای استثنای ساعتی، زمان شروع و پایان معتبر لازم است و شروع باید قبل از پایان باشد.',
       });
       return;
     }
+
+    const allowedExceptionTypes = new Set(['holiday', 'sick_leave', 'personal', 'special_hours', 'emergency']);
+    if (typeof rawExceptionType !== 'string' || !allowedExceptionTypes.has(rawExceptionType)) {
+      res.status(400).json({ error: 'INVALID_EXCEPTION_TYPE', message: 'نوع استثنای تقویم معتبر نیست.' });
+      return;
+    }
+    if (typeof rawIsAvailable !== 'boolean' || rawIsAvailable) {
+      res.status(400).json({
+        error: 'UNSUPPORTED_AVAILABLE_EXCEPTION',
+        message: 'ثبت بازه کاری اضافه هنوز پشتیبانی نمی‌شود؛ فقط تعطیلی، مرخصی و بازه‌های غیرقابل رزرو قابل ثبت هستند.',
+      });
+      return;
+    }
+    if (rawStaffId !== undefined && rawStaffId !== null && (typeof rawStaffId !== 'string' || !rawStaffId.trim())) {
+      res.status(400).json({ error: 'INVALID_EXCEPTION_STAFF', message: 'شناسه متخصص معتبر نیست.' });
+      return;
+    }
+
+    const staffId = typeof rawStaffId === 'string' ? rawStaffId.trim() : null;
+    const normalizedStartTime = hasStartTime ? startTime as string : null;
+    const normalizedEndTime = hasEndTime ? endTime as string : null;
+    const reason = rawReason.trim();
+    const exceptionType = rawExceptionType;
+    const isAvailable = false;
 
     try {
+      if (staffId) {
+        const staff = await staffRepository.findById(staffId);
+        if (!staff || staff.salon_id !== salonId) {
+          res.status(404).json({ error: 'STAFF_NOT_FOUND', message: 'متخصص برای این سالن یافت نشد.' });
+          return;
+        }
+      }
+
       const created = await salonRepository.addAvailabilityException({
-        salonId,
-        staffId,
-        startDate,
-        endDate,
-        startTime,
-        endTime,
-        reason: String(reason).trim(),
-        exceptionType,
-        isAvailable,
+        salonId, staffId, startDate, endDate,
+        startTime: normalizedStartTime, endTime: normalizedEndTime,
+        reason, exceptionType, isAvailable,
       });
 
       await auditLogRepository.create({
@@ -161,7 +186,7 @@ salonScheduleRouter.post(
         userAgent: String(req.headers['user-agent'] || 'Unknown'),
         severity: 'info',
         category: 'business',
-        details: { salonId, startDate, endDate, reason },
+        details: { salonId, staffId, startDate, endDate, startTime: normalizedStartTime, endTime: normalizedEndTime, exceptionType, reason },
       }).catch(() => {});
 
       res.status(201).json({

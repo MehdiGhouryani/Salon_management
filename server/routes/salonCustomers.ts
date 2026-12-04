@@ -7,6 +7,7 @@ import { staffRepository } from '../repositories/staffRepository.ts';
 import { clientRepository } from '../repositories/clientRepository.ts';
 import { auditLogRepository } from '../repositories/auditLogRepository.ts';
 import { extractClientIp } from '../services/auth/sessionService.ts';
+import { validateWorkingHoursInput } from '../utils/scheduleValidation.ts';
 
 // Mounted beneath salonRouter; tenant params and parent CSRF/membership gates are inherited.
 export const salonCustomersRouter = express.Router({ mergeParams: true });
@@ -127,33 +128,12 @@ salonCustomersRouter.put(
     const staffId = String(req.params.staffId);
     const { hours } = req.body || {};
 
-    if (!Array.isArray(hours)) {
-      res.status(400).json({
-        error: 'INVALID_HOURS_FORMAT',
-        message: 'ساعات کاری باید به صورت آرایه‌ای از روزها ارسال گردد.',
-      });
+    const validation = validateWorkingHoursInput(hours);
+    if (!validation.valid) {
+      res.status(400).json({ error: validation.code, message: validation.message });
       return;
     }
-    for (const h of hours) {
-      if (
-        !Number.isInteger(h.dayOfWeek) || h.dayOfWeek < 0 || h.dayOfWeek > 6 ||
-        !/^([01]\d|2[0-3]):([0-5]\d)$/.test(String(h.startTime)) ||
-        !/^([01]\d|2[0-3]):([0-5]\d)$/.test(String(h.endTime))
-      ) {
-        res.status(400).json({
-          error: 'INVALID_HOURS_ENTRY',
-          message: 'روز هفته (۰ تا ۶) و قالب ساعت (HH:MM) معتبر نیستند.',
-        });
-        return;
-      }
-      if (!h.isClosed && h.startTime >= h.endTime) {
-        res.status(400).json({
-          error: 'INVALID_HOURS_RANGE',
-          message: 'ساعت شروع باید قبل از ساعت پایان باشد.',
-        });
-        return;
-      }
-    }
+    const normalizedHours = validation.hours;
 
     try {
       const staff = await staffRepository.findById(staffId);
@@ -165,16 +145,24 @@ salonCustomersRouter.put(
         return;
       }
 
-      await salonRepository.setStaffWorkingHours(
-        salonId,
-        staffId,
-        hours.map((h: any) => ({
-          dayOfWeek: h.dayOfWeek,
-          startTime: String(h.startTime),
-          endTime: String(h.endTime),
-          isClosed: Boolean(h.isClosed),
-        }))
-      );
+      const salonHours = await salonRepository.getWorkingHours(salonId);
+      const salonHoursByDay = new Map(salonHours.map((hour) => [hour.day_of_week, hour]));
+      const outsideSalonHours = normalizedHours.find((hour) => {
+        if (hour.isClosed) return false;
+        const salonDay = salonHoursByDay.get(hour.dayOfWeek);
+        return !salonDay || salonDay.is_closed ||
+          hour.startTime < salonDay.start_time.slice(0, 5) ||
+          hour.endTime > salonDay.end_time.slice(0, 5);
+      });
+      if (outsideSalonHours) {
+        res.status(400).json({
+          error: 'STAFF_HOURS_OUTSIDE_SALON',
+          message: 'ساعات اختصاصی متخصص باید داخل ساعات باز سالن در همان روز باشد.',
+        });
+        return;
+      }
+
+      await salonRepository.setStaffWorkingHours(salonId, staffId, normalizedHours);
 
       const saved = await salonRepository.getStaffWorkingHours(salonId, staffId);
 
