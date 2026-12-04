@@ -8,6 +8,7 @@ import { staffRepository } from '../repositories/staffRepository.ts';
 import { auditLogRepository } from '../repositories/auditLogRepository.ts';
 import { bookingService } from '../services/booking/bookingService.ts';
 import { extractClientIp } from '../services/auth/sessionService.ts';
+import { parseBookingDateInput } from '../utils/jalali.ts';
 
 // Mounted beneath salonRouter; tenant params and parent CSRF/membership gates are inherited.
 export const salonAppointmentsRouter = express.Router({ mergeParams: true });
@@ -70,6 +71,63 @@ salonAppointmentsRouter.get('/appointments', async (req: Request, res: Response)
     });
   }
 });
+
+/**
+ * GET /api/salon/:salonId/reports/operations?from=YYYY-MM-DD&to=YYYY-MM-DD
+ * Aggregated, tenant-scoped financial and specialist performance report.
+ */
+salonAppointmentsRouter.get(
+  '/reports/operations',
+  requireSalonPermission('manage_calendar'),
+  async (req: Request, res: Response): Promise<void> => {
+    const salonId = String(req.params.salonId);
+    const rawFrom = typeof req.query.from === 'string' ? req.query.from : '';
+    const rawTo = typeof req.query.to === 'string' ? req.query.to : '';
+    const from = parseBookingDateInput(rawFrom);
+    const to = parseBookingDateInput(rawTo);
+
+    if (!from || !to) {
+      res.status(400).json({
+        error: 'INVALID_REPORT_DATE_RANGE',
+        message: 'تاریخ شروع و پایان گزارش را به‌صورت معتبر وارد کنید.',
+      });
+      return;
+    }
+
+    const rangeDays = (Date.parse(to.canonical) - Date.parse(from.canonical)) / 86400000;
+    if (rangeDays < 0 || rangeDays > 365) {
+      res.status(400).json({
+        error: 'REPORT_DATE_RANGE_OUT_OF_BOUNDS',
+        message: 'بازه گزارش نباید معکوس یا بیشتر از ۳۶۶ روز باشد.',
+      });
+      return;
+    }
+
+    try {
+      const [report, staff] = await Promise.all([
+        appointmentRepository.getSalonOperationsReport(salonId, from.canonical, to.canonical),
+        staffRepository.findBySalonId(salonId, false),
+      ]);
+      const staffNames = new Map(staff.map((member) => [member.id, member.name]));
+
+      res.status(200).json({
+        success: true,
+        range: { from: from.canonical, to: to.canonical },
+        summary: report.summary,
+        staff: report.staff.map((row) => ({
+          ...row,
+          staffName: staffNames.get(row.staffId) || 'متخصص حذف‌شده',
+        })),
+      });
+    } catch (err: any) {
+      const statusCode = typeof err?.statusCode === 'number' ? err.statusCode : 500;
+      res.status(statusCode).json({
+        error: err?.code || 'SALON_OPERATIONS_REPORT_ERROR',
+        message: statusCode >= 500 ? safeInternalErrorMessage(err) : err.message,
+      });
+    }
+  }
+);
 
 /**
  * GET /api/salon/:salonId/appointments/availability

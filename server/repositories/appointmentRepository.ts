@@ -91,6 +91,23 @@ export interface FindAppointmentsFilter {
 
 export type PlatformDashboardRange = '7d' | '30d' | '12m';
 
+export interface SalonOperationsReportMetrics {
+  pendingCount: number;
+  confirmedCount: number;
+  completedCount: number;
+  cancelledCount: number;
+  noShowCount: number;
+  collectedRevenue: number;
+  pendingCollectionRevenue: number;
+  cancelledBookingValue: number;
+  noShowBookingValue: number;
+}
+
+export interface SalonOperationsReport {
+  summary: SalonOperationsReportMetrics & { totalAppointments: number };
+  staff: Array<SalonOperationsReportMetrics & { staffId: string; totalAppointments: number }>;
+}
+
 export interface PlatformDashboardMetrics {
   range: PlatformDashboardRange;
   startDate: string;
@@ -886,6 +903,121 @@ export const appointmentRepository = {
       return await runReschedule(client);
     }
     return await withTransaction(async (txClient) => runReschedule(txClient));
+  },
+
+  /**
+   * Aggregates date-scoped salon operations and settlement metrics in PostgreSQL.
+   * The in-memory adapter mirrors the same definitions for development tests.
+   */
+  async getSalonOperationsReport(
+    salonId: string,
+    fromDate: string,
+    toDate: string,
+    client?: PoolClient
+  ): Promise<SalonOperationsReport> {
+    if (!isDatabaseConfigured()) {
+      const rows = Array.from(inMemoryAppointments.values()).filter((appointment) => {
+        const date = appointment.booking_date_greg || appointment.booking_date;
+        return appointment.salon_id === salonId && date >= fromDate && date <= toDate;
+      });
+
+      const summarize = (items: DbAppointment[]) => ({
+        totalAppointments: items.length,
+        pendingCount: items.filter((item) => item.status === 'pending').length,
+        confirmedCount: items.filter((item) => item.status === 'confirmed').length,
+        completedCount: items.filter((item) => item.status === 'completed').length,
+        cancelledCount: items.filter((item) => item.status === 'cancelled').length,
+        noShowCount: items.filter((item) => item.status === 'no_show').length,
+        collectedRevenue: items.reduce((sum, item) => sum + (
+          item.status === 'completed' && item.payment_status === 'paid_in_person' ? Number(item.price || 0) : 0
+        ), 0),
+        pendingCollectionRevenue: items.reduce((sum, item) => sum + (
+          item.status === 'confirmed' && item.payment_status === 'pending' ? Number(item.price || 0) : 0
+        ), 0),
+        cancelledBookingValue: items.reduce((sum, item) => sum + (
+          item.status === 'cancelled' ? Number(item.price || 0) : 0
+        ), 0),
+        noShowBookingValue: items.reduce((sum, item) => sum + (
+          item.status === 'no_show' ? Number(item.price || 0) : 0
+        ), 0),
+      });
+
+      const byStaff = new Map<string, DbAppointment[]>();
+      for (const appointment of rows) {
+        const staffRows = byStaff.get(appointment.staff_id) || [];
+        staffRows.push(appointment);
+        byStaff.set(appointment.staff_id, staffRows);
+      }
+      return {
+        summary: summarize(rows),
+        staff: Array.from(byStaff.entries()).map(([staffId, items]) => ({ staffId, ...summarize(items) }))
+          .sort((a, b) => b.collectedRevenue - a.collectedRevenue || b.totalAppointments - a.totalAppointments),
+      };
+    }
+
+    const [summaryResult, staffResult] = await Promise.all([
+      query<Record<string, string | number>>(
+        `SELECT
+           COUNT(*)::int AS total_appointments,
+           COUNT(*) FILTER (WHERE status = 'pending')::int AS pending_count,
+           COUNT(*) FILTER (WHERE status = 'confirmed')::int AS confirmed_count,
+           COUNT(*) FILTER (WHERE status = 'completed')::int AS completed_count,
+           COUNT(*) FILTER (WHERE status = 'cancelled')::int AS cancelled_count,
+           COUNT(*) FILTER (WHERE status = 'no_show')::int AS no_show_count,
+           COALESCE(SUM(price) FILTER (WHERE status = 'completed' AND payment_status = 'paid_in_person'), 0)::bigint AS collected_revenue,
+           COALESCE(SUM(price) FILTER (WHERE status = 'confirmed' AND payment_status = 'pending'), 0)::bigint AS pending_collection_revenue,
+           COALESCE(SUM(price) FILTER (WHERE status = 'cancelled'), 0)::bigint AS cancelled_booking_value,
+           COALESCE(SUM(price) FILTER (WHERE status = 'no_show'), 0)::bigint AS no_show_booking_value
+         FROM appointments
+         WHERE salon_id = $1 AND booking_date_greg BETWEEN $2::date AND $3::date`,
+        [salonId, fromDate, toDate],
+        client
+      ),
+      query<Record<string, string | number>>(
+        `SELECT
+           staff_id,
+           COUNT(*)::int AS total_appointments,
+           COUNT(*) FILTER (WHERE status = 'pending')::int AS pending_count,
+           COUNT(*) FILTER (WHERE status = 'confirmed')::int AS confirmed_count,
+           COUNT(*) FILTER (WHERE status = 'completed')::int AS completed_count,
+           COUNT(*) FILTER (WHERE status = 'cancelled')::int AS cancelled_count,
+           COUNT(*) FILTER (WHERE status = 'no_show')::int AS no_show_count,
+           COALESCE(SUM(price) FILTER (WHERE status = 'completed' AND payment_status = 'paid_in_person'), 0)::bigint AS collected_revenue,
+           COALESCE(SUM(price) FILTER (WHERE status = 'confirmed' AND payment_status = 'pending'), 0)::bigint AS pending_collection_revenue,
+           COALESCE(SUM(price) FILTER (WHERE status = 'cancelled'), 0)::bigint AS cancelled_booking_value,
+           COALESCE(SUM(price) FILTER (WHERE status = 'no_show'), 0)::bigint AS no_show_booking_value
+         FROM appointments
+         WHERE salon_id = $1 AND booking_date_greg BETWEEN $2::date AND $3::date
+         GROUP BY staff_id
+         ORDER BY collected_revenue DESC, total_appointments DESC, staff_id ASC`,
+        [salonId, fromDate, toDate],
+        client
+      ),
+    ]);
+
+    const mapMetrics = (row: Record<string, string | number>) => ({
+      pendingCount: Number(row.pending_count || 0),
+      confirmedCount: Number(row.confirmed_count || 0),
+      completedCount: Number(row.completed_count || 0),
+      cancelledCount: Number(row.cancelled_count || 0),
+      noShowCount: Number(row.no_show_count || 0),
+      collectedRevenue: Number(row.collected_revenue || 0),
+      pendingCollectionRevenue: Number(row.pending_collection_revenue || 0),
+      cancelledBookingValue: Number(row.cancelled_booking_value || 0),
+      noShowBookingValue: Number(row.no_show_booking_value || 0),
+    });
+    const summaryRow = summaryResult.rows[0] || {};
+    return {
+      summary: {
+        totalAppointments: Number(summaryRow.total_appointments || 0),
+        ...mapMetrics(summaryRow),
+      },
+      staff: staffResult.rows.map((row) => ({
+        staffId: String(row.staff_id),
+        totalAppointments: Number(row.total_appointments || 0),
+        ...mapMetrics(row),
+      })),
+    };
   },
 
   async countAll(client?: PoolClient): Promise<number> {
