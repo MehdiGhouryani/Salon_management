@@ -933,16 +933,17 @@ describe('Status transitions & manual booking (Phase 10, integration)', () => {
 
   it('returns date-scoped financial totals and specialist performance from the report API', async () => {
     const date = shiftIsoDate(STATUS_BOOKING_DATE, 42);
-    const createAt = async (time: string, name: string) => bookingService.createBooking({
+    const endDate = shiftIsoDate(date, 3);
+    const createAt = async (dayOffset: number, name: string) => bookingService.createBooking({
       salonId: 'sal-101', serviceId: 'srv-101', staffId: 'stf-101',
-      bookingDate: date, bookingTime: time,
+      bookingDate: shiftIsoDate(date, dayOffset), bookingTime: '10:00',
       clientName: name, clientPhone: '09362000140',
       ipAddress: '127.0.0.1', userAgent: 'operations-report-test',
     });
-    const completed = await createAt('10:00', 'گزارش - تکمیل‌شده');
-    const confirmed = await createAt('11:30', 'گزارش - در انتظار تسویه');
-    const cancelled = await createAt('13:00', 'گزارش - لغوشده');
-    const noShow = await createAt('14:30', 'گزارش - عدم مراجعه');
+    const completed = await createAt(0, 'گزارش - تکمیل‌شده');
+    const confirmed = await createAt(1, 'گزارش - در انتظار تسویه');
+    const cancelled = await createAt(2, 'گزارش - لغوشده');
+    const noShow = await createAt(3, 'گزارش - عدم مراجعه');
 
     const changeStatus = (id: string, status: string, reason: string) => fetch(
       `${baseUrl}/api/salon/sal-101/appointments/${id}/status`,
@@ -953,12 +954,12 @@ describe('Status transitions & manual booking (Phase 10, integration)', () => {
     expect((await changeStatus(noShow.appointment.id, 'no_show', 'مشتری مراجعه نکرد')).status).toBe(200);
 
     const response = await fetch(
-      `${baseUrl}/api/salon/sal-101/reports/operations?from=${date}&to=${date}`,
+      `${baseUrl}/api/salon/sal-101/reports/operations?from=${date}&to=${endDate}`,
       { headers: authHeaders(ownerToken) }
     );
     expect(response.status).toBe(200);
     const report = await response.json();
-    expect(report.range).toEqual({ from: date, to: date });
+    expect(report.range).toEqual({ from: date, to: endDate });
     expect(report.summary).toMatchObject({
       totalAppointments: 4,
       pendingCount: 0,
@@ -982,14 +983,14 @@ describe('Status transitions & manual booking (Phase 10, integration)', () => {
     });
 
     const reversedRange = await fetch(
-      `${baseUrl}/api/salon/sal-101/reports/operations?from=${date}&to=${shiftIsoDate(date, -1)}`,
+      `${baseUrl}/api/salon/sal-101/reports/operations?from=${endDate}&to=${date}`,
       { headers: authHeaders(ownerToken) }
     );
     expect(reversedRange.status).toBe(400);
     expect((await reversedRange.json()).error).toBe('REPORT_DATE_RANGE_OUT_OF_BOUNDS');
 
     const foreign = await fetch(
-      `${baseUrl}/api/salon/sal-101/reports/operations?from=${date}&to=${date}`,
+      `${baseUrl}/api/salon/sal-101/reports/operations?from=${date}&to=${endDate}`,
       { headers: authHeaders(foreignOwnerToken) }
     );
     expect(foreign.status).toBe(403);
