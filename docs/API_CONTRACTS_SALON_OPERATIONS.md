@@ -61,9 +61,13 @@ When an appointment is rescheduled, the target specialist's effective duration i
 |---|---|---|---|
 | GET | `/working-hours` | membership | `{ workingHours (salon-level), staffHours[], exceptions }` |
 | PUT | `/working-hours` | `manage_settings` | replaces salon-level weekly hours (transactional) |
-| PUT | `/working-hours/staff/:staffId` | `manage_settings` | replaces ONE staff member's weekly hours (transactional); `404 STAFF_NOT_FOUND` for foreign staff; validates day 0–6 (Saturday-first) and `HH:MM` |
-| POST | `/exceptions` | `manage_settings` | holiday / time-off / break (`start_time/end_time` optional ⇒ timed break) |
-| DELETE | `/exceptions/:exceptionId` | `manage_settings` | removes exception |
+| PUT | `/working-hours/staff/:staffId` | `manage_settings` | replaces ONE specialist's weekly overrides (transactional); an empty `hours` array inherits salon hours; `404 STAFF_NOT_FOUND` for foreign staff |
+| POST | `/exceptions` | `manage_settings` | adds a salon-wide or staff-specific blocking exception; dates are real `YYYY-MM-DD`; paired `startTime/endTime` (HH:MM) creates a timed break; `isAvailable:true` is rejected |
+| DELETE | `/exceptions/:exceptionId` | `manage_settings` | removes an existing salon-scoped exception |
+
+**Schedule rules:** weekly arrays accept at most one row per Saturday-first day (0–6), strict 24-hour `HH:MM` strings and a boolean `isClosed`; invalid ranges and duplicate days are rejected with HTTP 400. A specialist may narrow or close the salon's opening window but cannot extend it or open a day when the salon is closed/unconfigured. The booking engine and capacity calculation both use the intersection of salon and specialist hours. Leaving a specialist day out of the override list means “follow salon hours”; sending an empty `hours` array resets every day to that inherited behavior.
+
+**Calendar exceptions:** `POST /exceptions` supports all-day and timed blocking exceptions for the whole salon or one specialist. `startTime` and `endTime` must be supplied together, use valid `HH:MM` and form a positive interval. Supported exception types are `holiday`, `sick_leave`, `personal`, `special_hours`, and `emergency`; `reason` is required and limited to 255 characters. The current model is blocking-only: positive extra opening windows (`isAvailable:true`) are not supported and are rejected rather than being accepted but ignored by booking availability.
 
 ## 5. Appointments
 
