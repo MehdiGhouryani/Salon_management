@@ -1,10 +1,13 @@
-import React from 'react';
-import { CalendarDays, Clock3 } from 'lucide-react';
+import React, { useState } from 'react';
+import { CalendarDays, Clock3, Plus } from 'lucide-react';
 import type { CustomerBooking } from '../../types/admin';
 import type { SalonStaffItem } from '../../mock/salonDirectoryData';
 import { timeToMinutes, isTodayLabel } from '../../utils/booking';
 import { toPersianDigits } from '../../utils/formatters';
 import { Badge } from '../ui/Badge';
+import { Button } from '../ui/Button';
+import { Input } from '../ui/Input';
+import { Select } from '../ui/Select';
 import type { SalonAppointment, SalonException, SalonWorkingHour, StaffWorkingHours } from '../../hooks/useSalonOps';
 
 interface CalendarDateRange {
@@ -178,6 +181,7 @@ interface WeeklyAppointmentsCalendarProps {
   error?: string;
   onRetry?: () => void;
   onOpenBooking: (booking: CustomerBooking) => void;
+  onCreateBooking?: (date: string, time: string, staffId?: string) => void;
 }
 
 export const WeeklyAppointmentsCalendar: React.FC<WeeklyAppointmentsCalendarProps> = ({
@@ -192,8 +196,13 @@ export const WeeklyAppointmentsCalendar: React.FC<WeeklyAppointmentsCalendarProp
   error = '',
   onRetry,
   onOpenBooking,
+  onCreateBooking,
 }) => {
   const activeStaff = staff.filter((member) => member.isActive !== false);
+  const [staffFilter, setStaffFilter] = useState('all');
+  const [draftTimes, setDraftTimes] = useState<Record<string, string>>({});
+  const selectedStaff = activeStaff.find((member) => member.id === staffFilter);
+  const visibleStaff = staffFilter === 'all' || !selectedStaff ? activeStaff : [selectedStaff];
 
   return (
     <div className="mt-4 space-y-3">
@@ -219,11 +228,32 @@ export const WeeklyAppointmentsCalendar: React.FC<WeeklyAppointmentsCalendarProp
         </div>
       )}
 
+      {activeStaff.length > 0 && (
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2">
+          <span className="text-xs font-medium text-[var(--text-secondary)]">نمایش برنامه</span>
+          <div className="w-56 max-w-[65%]">
+            <Select
+              size="sm"
+              aria-label="فیلتر متخصص تقویم"
+              value={selectedStaff ? staffFilter : 'all'}
+              onChange={(event) => setStaffFilter(event.target.value)}
+              options={[
+                { value: 'all', label: 'همه متخصص‌ها' },
+                ...activeStaff.map((member) => ({ value: member.id, label: member.name })),
+              ]}
+            />
+          </div>
+        </div>
+      )}
+
       {dates.map((date) => {
         const weekday = getSalonCalendarWeekday(date);
         const salonHours = salonHoursForDay(workingHours, weekday);
         const dayExceptions = exceptions.filter((entry) =>
-          entry.is_available !== true && entry.start_date <= date && entry.end_date >= date
+          entry.is_available !== true &&
+          entry.start_date <= date &&
+          entry.end_date >= date &&
+          (!entry.staff_id || staffFilter === 'all' || entry.staff_id === staffFilter)
         );
         const salonAllDayException = dayExceptions.some((entry) =>
           !entry.staff_id && (!entry.start_time || !entry.end_time)
@@ -231,6 +261,11 @@ export const WeeklyAppointmentsCalendar: React.FC<WeeklyAppointmentsCalendarProp
         const dayAppointments = appointments
           .filter((appointment) =>
             appointment.date === date || (date === todayIso && isTodayLabel(appointment.date))
+          )
+          .filter((appointment) =>
+            staffFilter === 'all' ||
+            appointment.staffId === staffFilter ||
+            (!appointment.staffId && appointment.staffName === selectedStaff?.name)
           )
           .sort((a, b) => timeToMinutes(a.time) - timeToMinutes(b.time));
         const activeBookings = dayAppointments.filter((appointment) =>
@@ -268,7 +303,7 @@ export const WeeklyAppointmentsCalendar: React.FC<WeeklyAppointmentsCalendarProp
                     </div>
                     {activeStaff.length > 0 && (
                       <ul className="mt-2 space-y-2 border-t border-[var(--border-subtle)] pt-2">
-                        {activeStaff.map((member) => {
+                        {visibleStaff.map((member) => {
                           const hours = getEffectiveStaffCalendarHours(member.id, weekday, workingHours, staffHours);
                           const relevantExceptions = dayExceptions.filter((entry) =>
                             !entry.staff_id || entry.staff_id === member.id
@@ -364,6 +399,48 @@ export const WeeklyAppointmentsCalendar: React.FC<WeeklyAppointmentsCalendarProp
                       </li>
                     ))}
                   </ul>
+                )}
+
+                {onCreateBooking && (
+                  <div className="mt-4 border-t border-[var(--border-subtle)] pt-3">
+                    {date < todayIso ? (
+                      <p className="text-[11px] text-[var(--text-muted)]">برای روزهای گذشته امکان ثبت نوبت جدید وجود ندارد.</p>
+                    ) : activeStaff.length === 0 ? (
+                      <p className="text-[11px] text-[var(--text-muted)]">برای ثبت نوبت، ابتدا یک متخصص فعال تعریف کنید.</p>
+                    ) : (
+                      <div className="flex flex-wrap items-end gap-2">
+                        <div className="min-w-[7.5rem] flex-1">
+                          <Input
+                            size="sm"
+                            label="ساعت شروع"
+                            type="time"
+                            required
+                            dir="ltr"
+                            value={draftTimes[date] || ''}
+                            onChange={(event) => setDraftTimes((current) => ({
+                              ...current,
+                              [date]: event.target.value,
+                            }))}
+                          />
+                        </div>
+                        <Button
+                          size="sm"
+                          leftIcon={<Plus className="h-4 w-4" />}
+                          disabled={!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(draftTimes[date] || '')}
+                          onClick={() => onCreateBooking(
+                            date,
+                            draftTimes[date],
+                            selectedStaff ? selectedStaff.id : undefined
+                          )}
+                        >
+                          ثبت نوبت
+                        </Button>
+                      </div>
+                    )}
+                    <p className="mt-2 text-[10px] leading-5 text-[var(--text-muted)]">
+                      ساعت انتخابی، درخواست اولیه است و پیش از ثبت توسط سرور بررسی می‌شود.
+                    </p>
+                  </div>
                 )}
               </div>
             </div>
