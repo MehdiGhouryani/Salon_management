@@ -697,23 +697,43 @@ export const bookingService = {
     if (!appt || appt.salon_id !== params.salonId) {
       throw new BookingError('نوبت مورد نظر یافت نشد.', 404, 'APPOINTMENT_NOT_FOUND');
     }
-    if (['cancelled', 'completed'].includes(appt.status)) {
-      throw new BookingError('امکان جابجایی نوبت‌های تکمیل‌شده یا لغو‌شده وجود ندارد.', 409, 'RESCHEDULE_NOT_ALLOWED');
+    if (!['pending', 'confirmed'].includes(appt.status)) {
+      throw new BookingError(
+        'امکان جابجایی نوبت‌های تکمیل‌شده، لغوشده یا بدون حضور وجود ندارد.',
+        409,
+        'RESCHEDULE_NOT_ALLOWED'
+      );
     }
 
     const ctx = await resolveBookingScheduleContext(params.salonId, appt.service_id, params.newDate);
-    const targetStaffId = params.newStaffId || appt.staff_id;
     const service = ctx.service;
-    const staffChanged = targetStaffId !== appt.staff_id;
 
     const moveAndAudit = async (txClient?: PoolClient): Promise<DbAppointment> => {
+      // Re-read the appointment under a row lock after taking the target-day
+      // advisory lock. This closes the stale-status and stale-specialist race.
+      const current = txClient
+        ? await appointmentRepository.findByIdForUpdate(params.appointmentId, txClient)
+        : await appointmentRepository.findById(params.appointmentId);
+      if (!current || current.salon_id !== params.salonId) {
+        throw new BookingError('نوبت مورد نظر یافت نشد.', 404, 'APPOINTMENT_NOT_FOUND');
+      }
+      if (!['pending', 'confirmed'].includes(current.status)) {
+        throw new BookingError(
+          'امکان جابجایی نوبت‌های تکمیل‌شده، لغوشده یا بدون حضور وجود ندارد.',
+          409,
+          'RESCHEDULE_NOT_ALLOWED'
+        );
+      }
+
+      const targetStaffId = params.newStaffId || current.staff_id;
+      const staffChanged = targetStaffId !== current.staff_id;
       const targetStaff = await staffRepository.findById(targetStaffId, txClient);
       if (!targetStaff || targetStaff.salon_id !== params.salonId || !targetStaff.is_active) {
         throw new BookingError('متخصص انتخابی در این سالن یافت نشد یا غیرفعال است.', 404, 'STAFF_NOT_FOUND');
       }
 
       const assignments = await staffRepository.getAssignedServices(targetStaffId, txClient);
-      const assignment = assignments.find((mapping) => mapping.service_id === appt.service_id);
+      const assignment = assignments.find((mapping) => mapping.service_id === current.service_id);
       if (!assignment) {
         throw new BookingError(
           'این خدمت برای متخصص انتخابی فعال نیست. لطفاً متخصص دیگری انتخاب کنید.',
@@ -768,8 +788,8 @@ export const bookingService = {
         category: 'business',
         details: {
           salonId: params.salonId,
-          oldDate: appt.booking_date,
-          oldTime: appt.booking_time,
+          oldDate: current.booking_date,
+          oldTime: current.booking_time,
           newDate: ctx.canonicalDate,
           newTime: params.newTime,
           staffChanged,
@@ -793,9 +813,11 @@ export const bookingService = {
 
     const lockKey = `${params.salonId}:${ctx.canonicalDate}`;
     const release = await acquireLock(lockKey);
+    const releaseAppointment = await acquireLock(`appointment:${params.appointmentId}`);
     try {
       return await moveAndAudit();
     } finally {
+      releaseAppointment();
       release();
     }
   },

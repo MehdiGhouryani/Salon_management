@@ -639,4 +639,83 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL booking rules & rollback (Phase 0
     expect(rejected.length).toBe(1);
     expect((rejected[0] as PromiseRejectedResult).reason?.code).toBe('SLOT_ALREADY_TAKEN');
   });
+  it('does not reschedule an appointment after it reaches a terminal no-show status', async () => {
+    const bookingDate = shiftIsoDate(BOOKING_DATE, 70);
+    const created = await db.bookingService.createBooking({
+      salonId: db.fixtures.salonId,
+      serviceId: db.fixtures.serviceId,
+      staffId: db.fixtures.staffId,
+      bookingDate,
+      bookingTime: '09:00',
+      clientName: 'رزرو برای آزمون عدم حضور',
+      clientPhone: '09370000620',
+      ipAddress: '127.0.0.1',
+      userAgent: 'terminal-reschedule-test',
+    });
+
+    await db.appointmentRepository.updateStatus(
+      created.appointment.id,
+      'no_show',
+      'مدیر تست',
+      'عدم حضور'
+    );
+
+    await expect(
+      db.bookingService.rescheduleAppointment({
+        salonId: db.fixtures.salonId,
+        appointmentId: created.appointment.id,
+        newDate: shiftIsoDate(bookingDate, 7),
+        newTime: '10:00',
+        actorName: 'مدیر تست',
+      })
+    ).rejects.toMatchObject({ statusCode: 409, code: 'RESCHEDULE_NOT_ALLOWED' });
+
+    const unchanged = await db.appointmentRepository.findById(created.appointment.id);
+    expect(unchanged).toMatchObject({
+      status: 'no_show',
+      booking_date_greg: bookingDate,
+      booking_time: '09:00',
+    });
+  });
+
+  it('repository re-checks terminal status inside the reschedule transaction', async () => {
+    const bookingDate = shiftIsoDate(BOOKING_DATE, 77);
+    const created = await db.bookingService.createBooking({
+      salonId: db.fixtures.salonId,
+      serviceId: db.fixtures.serviceId,
+      staffId: db.fixtures.staffId,
+      bookingDate,
+      bookingTime: '10:00',
+      clientName: 'رزرو برای آزمون وضعیت نهایی',
+      clientPhone: '09370000621',
+      ipAddress: '127.0.0.1',
+      userAgent: 'repository-terminal-reschedule-test',
+    });
+
+    await db.appointmentRepository.updateStatus(
+      created.appointment.id,
+      'cancelled',
+      'مدیر تست',
+      'لغو آزمون'
+    );
+
+    await expect(
+      db.appointmentRepository.reschedule(
+        created.appointment.id,
+        shiftIsoDate(bookingDate, 7),
+        '11:00',
+        '12:00',
+        db.fixtures.staffId,
+        'مدیر تست'
+      )
+    ).rejects.toMatchObject({ statusCode: 409, code: 'RESCHEDULE_NOT_ALLOWED' });
+
+    const unchanged = await db.appointmentRepository.findById(created.appointment.id);
+    expect(unchanged).toMatchObject({
+      status: 'cancelled',
+      booking_date_greg: bookingDate,
+      booking_time: '10:00',
+    });
+  });
+
 });

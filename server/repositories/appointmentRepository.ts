@@ -58,6 +58,15 @@ function createInvalidStatusTransitionError(
   return error as Error & { statusCode: number; code: string };
 }
 
+function createRescheduleNotAllowedError(status: AppointmentStatus): Error & { statusCode: number; code: string } {
+  const error = new Error(
+    'امکان جابجایی نوبت با وضعیت «' + status + '» وجود ندارد.'
+  ) as Error & { statusCode?: number; code?: string };
+  error.statusCode = 409;
+  error.code = 'RESCHEDULE_NOT_ALLOWED';
+  return error as Error & { statusCode: number; code: string };
+}
+
 export interface CreateAppointmentDto {
   id: string;
   trackingCode: string;
@@ -191,6 +200,22 @@ export const appointmentRepository = {
 
     const res = await query<DbAppointment>(
       `SELECT * FROM appointments WHERE id = $1 LIMIT 1`,
+      [id],
+      client
+    );
+    return res.rows[0] || null;
+  },
+
+  async findByIdForUpdate(id: string, client?: PoolClient): Promise<DbAppointment | null> {
+    if (!isDatabaseConfigured()) {
+      return inMemoryAppointments.get(id) || null;
+    }
+    if (!client) {
+      throw new Error('findByIdForUpdate requires an active transaction client.');
+    }
+
+    const res = await query<DbAppointment>(
+      'SELECT * FROM appointments WHERE id = $1 FOR UPDATE',
       [id],
       client
     );
@@ -836,36 +861,40 @@ export const appointmentRepository = {
     notes?: string | null,
     newPrice?: number
   ): Promise<DbAppointment | null> {
-    if (!isDatabaseConfigured()) {
-      const existing = inMemoryAppointments.get(id);
-      if (!existing) return null;
-      const canonical = parseBookingDateInput(newDate);
-      if (!canonical) {
-        throw new Error(`Invalid reschedule date: "${newDate}".`);
-      }
-      existing.booking_date = canonical.canonical;
-      existing.booking_date_greg = canonical.canonical;
-      existing.booking_time = newTime;
-      existing.end_time = newEndTime;
-      if (newStaffId) existing.staff_id = newStaffId;
-      if (newPrice !== undefined) existing.price = newPrice;
-      if (notes !== undefined) existing.notes = notes;
-      existing.updated_at = new Date();
-      return existing;
-    }
-
-    const current = await this.findById(id, client);
-    if (!current) return null;
-
-    // Canonical date resolution (Phase 06) + transactional mutation: the move
-    // and its history row commit or roll back together.
     const canonicalNewDate = parseBookingDateInput(newDate);
     if (!canonicalNewDate) {
       throw new Error(`Invalid reschedule date: "${newDate}". Expected YYYY-MM-DD or a valid Jalali date.`);
     }
-    const targetStaffId = newStaffId || current.staff_id;
 
-    const runReschedule = async (txClient?: PoolClient): Promise<DbAppointment | null> => {
+    if (!isDatabaseConfigured()) {
+      const current = inMemoryAppointments.get(id);
+      if (!current) return null;
+      if (!['pending', 'confirmed'].includes(current.status)) {
+        throw createRescheduleNotAllowedError(current.status);
+      }
+
+      current.booking_date = canonicalNewDate.canonical;
+      current.booking_date_greg = canonicalNewDate.canonical;
+      current.booking_time = newTime;
+      current.end_time = newEndTime;
+      if (newStaffId) current.staff_id = newStaffId;
+      if (newPrice !== undefined) current.price = newPrice;
+      if (notes !== undefined) current.notes = notes;
+      current.updated_at = new Date();
+      return current;
+    }
+
+    const runReschedule = async (txClient: PoolClient): Promise<DbAppointment | null> => {
+      // Read and lock the current row inside this transaction. A status read
+      // performed before BEGIN can become stale while another request cancels
+      // or completes the appointment.
+      const current = await this.findByIdForUpdate(id, txClient);
+      if (!current) return null;
+      if (!['pending', 'confirmed'].includes(current.status)) {
+        throw createRescheduleNotAllowedError(current.status);
+      }
+
+      const targetStaffId = newStaffId || current.staff_id;
       const res = await query<DbAppointment>(
         `UPDATE appointments
          SET booking_date = $1,
@@ -876,11 +905,18 @@ export const appointmentRepository = {
              notes = CASE WHEN $7::boolean THEN $8::text ELSE notes END,
              price = CASE WHEN $9::boolean THEN $10::bigint ELSE price END,
              updated_at = NOW()
-         WHERE id = $5
+         WHERE id = $5 AND status IN ('pending', 'confirmed')
          RETURNING *`,
         [newDate, newTime, newEndTime, targetStaffId, id, canonicalNewDate.canonical, notes !== undefined, notes ?? null, newPrice !== undefined, newPrice ?? null],
         txClient
       );
+
+      const updated = res.rows[0];
+      if (!updated) {
+        const latest = await this.findById(id, txClient);
+        if (!latest) return null;
+        throw createRescheduleNotAllowedError(latest.status);
+      }
 
       await query(
         `INSERT INTO appointment_status_history (
@@ -896,7 +932,7 @@ export const appointmentRepository = {
         txClient
       );
 
-      return res.rows[0] || null;
+      return updated;
     };
 
     if (client) {
