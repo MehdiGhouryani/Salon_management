@@ -9,7 +9,7 @@
 | دیتابیس | PostgreSQL 16 · زنجیره مهاجرت‌های 001 تا 015 |
 | آزمون‌ها | Vitest · PostgreSQL integration · Playwright |
 | شاخه توسعه | main؛ تغییرات مسیر فعلی مستقیماً روی همین شاخه ثبت می‌شوند |
-| آخرین تأیید CI | [Run 47320340257 — هر ۵ job شامل Browser E2E موفق](https://github.com/MehdiGhouryani/Salon_management/actions/runs/47320340257) |
+| آخرین تأیید CI | [Run 47322705033 — هر ۵ job شامل Browser E2E موفق](https://github.com/MehdiGhouryani/Salon_management/actions/runs/47322705033) |
 | انتشار | به محیط Staging یا Production مستقر نشده است |
 
 ## شروع سریع
