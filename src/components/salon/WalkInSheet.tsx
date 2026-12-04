@@ -5,7 +5,7 @@ import { Select } from '../ui/Select';
 import { Button } from '../ui/Button';
 import { SalonServiceItem, SalonStaffItem } from '../../mock/salonDirectoryData';
 import { isValidMobile, toLatinDigits } from '../../utils/formatters';
-import { SLOTS } from '../../utils/booking';
+import { SLOTS, isValid24HourTime, isValidIsoDateOnOrAfter } from '../../utils/booking';
 
 export interface WalkInValues {
   clientName: string;
@@ -89,14 +89,11 @@ export const WalkInSheet: React.FC<WalkInSheetProps> = ({
   const selectionError = submitted && (!serviceId || !staffName)
     ? 'انتخاب خدمت و متخصص الزامی است.'
     : undefined;
-  const validDate = /^\\d{4}-\\d{2}-\\d{2}$/.test(bookingDate)
-    && !Number.isNaN(Date.parse(bookingDate))
-    && new Date(bookingDate + 'T00:00:00Z').toISOString().slice(0, 10) === bookingDate
-    && bookingDate >= todayInTehran;
+  const validDate = isValidIsoDateOnOrAfter(bookingDate, todayInTehran);
   const dateError = submitted && !validDate
     ? 'تاریخ معتبر و امروز یا یکی از روزهای آینده را انتخاب کنید.'
     : undefined;
-  const validTime = /^([01]\\d|2[0-3]):[0-5]\\d$/.test(toLatinDigits(time));
+  const validTime = isValid24HourTime(time);
   const timeError = submitted && !validTime ? 'ساعت معتبر در قالب ۲۴ ساعته وارد کنید.' : undefined;
 
   const handleSubmit = async (e: React.FormEvent) => {
