@@ -10,6 +10,7 @@ import {
 import {
   BookingDetailSheet,
   getAvailableBookingSlots,
+  getBookingDateInputValue,
   getBookingStaffOptions,
 } from '../../src/components/salon/BookingDetailSheet';
 import { TodayTab } from '../../src/components/salon/TodayTab';
@@ -272,5 +273,13 @@ describe('live booking availability options', () => {
 
   it('returns no selectable times when availability has not loaded', () => {
     expect(getAvailableBookingSlots(null)).toEqual([]);
+  });
+});
+
+
+describe('booking date input normalization', () => {
+  it('accepts a canonical date and strips an ISO timestamp suffix', () => {
+    expect(getBookingDateInputValue('2026-12-05')).toBe('2026-12-05');
+    expect(getBookingDateInputValue('2026-12-05T00:00:00.000Z')).toBe('2026-12-05');
   });
 });
