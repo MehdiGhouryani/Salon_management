@@ -296,9 +296,11 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL repositories — migrations & per
       'SELECT old_status, new_status FROM appointment_status_history WHERE appointment_id = $1',
       [appointmentId]
     );
-    expect(history.rows).toHaveLength(1);
-    expect(history.rows[0].old_status).toBe('confirmed');
-    expect(history.rows[0].new_status).toBe(finalAppointment?.status);
+    expect(history.rows).toHaveLength(2); // initial booking row + one successful transition
+    expect(history.rows.filter((row) => row.old_status === null)).toHaveLength(1);
+    const persistedTransitions = history.rows.filter((row) => row.old_status === 'confirmed');
+    expect(persistedTransitions).toHaveLength(1);
+    expect(persistedTransitions[0].new_status).toBe(finalAppointment?.status);
   });
 });
 
