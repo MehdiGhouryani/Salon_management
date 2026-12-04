@@ -81,41 +81,13 @@ test('salon member logs in, reads real dashboard, books walk-in, settles it', as
   await page.getByLabel('خدمت').selectOption('srv-104');
   await page.getByLabel('پرسنل').selectOption({ label: 'الناز افشار' });
 
-  // Walk-ins are for TODAY — pick a time strictly in the Asia/Tehran future
-  // (the engine's past-time policy rejects earlier slots, correctly).
-  const tehranNow = new Intl.DateTimeFormat('en-GB', {
+  // Choose a future day and a 24-hour start time in the date/time inputs.
+  const tomorrowIso = new Intl.DateTimeFormat('en-CA', {
+    calendar: 'gregory',
     timeZone: 'Asia/Tehran',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(new Date());
-  const [h, m] = tehranNow.split(':').map(Number);
-  const future = new Date(Date.now() + 60 * 60 * 1000);
-  const futureTehran = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Tehran',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(future);
-  void h; void m;
-  void tehranNow; void h; void m;
-  const tomorrowIso = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran' })
-    .format(new Date(Date.now() + 86_400_000));
-  await page.getByLabel('تاریخ نوبت').selectOption(tomorrowIso);
-  // Time is a slot-button grid; pick the first slot strictly in the Tehran future.
-  const futureSlot = page
-    .locator('fieldset, div')
-    .locator('button')
-    .filter({ hasText: /^([۰-۹]{2}:[۰-۹]{2})$/ })
-    .filter({
-      has: page.locator('xpath=self::*'),
-    });
-  // Simpler: iterate slot buttons and click the first whose Latin time > tehranNow.
-  const slotButtons = page.locator('button').filter({ hasText: /([۰-۹]{2}:[۰-۹]{2})/ });
-  void slotButtons;
-  const n = await slotButtons.count();
-  // Time is a slot-button grid — pick the first slot (tomorrow, all future).
-  await page.getByRole('button', { name: '۱۴:۳۰' }).click();
+  }).format(new Date(Date.now() + 86_400_000));
+  await page.getByLabel('تاریخ نوبت').fill(tomorrowIso);
+  await page.getByLabel('ساعت شروع').fill('14:30');
 
   await page.getByRole('button', { name: 'ثبت نوبت', exact: true }).click();
   await page.waitForTimeout(2000);
