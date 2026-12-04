@@ -53,7 +53,8 @@ interface BookingDetailSheetProps {
   onClose: () => void;
   onApprove: (b: CustomerBooking) => void | Promise<void>;
   onSettle: (b: CustomerBooking) => void | Promise<void>;
-  onCancel: (b: CustomerBooking) => void | Promise<void>;
+  onCancel: (b: CustomerBooking, reason: string) => void | Promise<void>;
+  onMarkNoShow: (b: CustomerBooking) => void | Promise<void>;
   onSave: (b: CustomerBooking, changes: BookingChanges) => boolean | Promise<boolean>;
   onLoadAvailability?: (request: BookingAvailabilityRequest) => Promise<BookingAvailabilityResult>;
   onSms: (b: CustomerBooking) => void;
@@ -110,6 +111,7 @@ export const BookingDetailSheet: React.FC<BookingDetailSheetProps> = ({
   onApprove,
   onSettle,
   onCancel,
+  onMarkNoShow,
   onSave,
   onLoadAvailability,
   onSms,
@@ -120,11 +122,13 @@ export const BookingDetailSheet: React.FC<BookingDetailSheetProps> = ({
   const [staffId, setStaffId] = useState('');
   const [notes, setNotes] = useState('');
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [confirmNoShow, setConfirmNoShow] = useState(false);
+  const [cancelReason, setCancelReason] = useState('');
   const [saving, setSaving] = useState(false);
-  const [statusAction, setStatusAction] = useState<'approve' | 'settle' | 'cancel' | null>(null);
+  const [statusAction, setStatusAction] = useState<'approve' | 'settle' | 'cancel' | 'no_show' | null>(null);
   const statusActionRef = React.useRef<{
     bookingId: string;
-    action: 'approve' | 'settle' | 'cancel';
+    action: 'approve' | 'settle' | 'cancel' | 'no_show';
   } | null>(null);
   const [availability, setAvailability] = useState<BookingAvailability | null>(null);
   const [availabilityLoading, setAvailabilityLoading] = useState(false);
@@ -142,6 +146,8 @@ export const BookingDetailSheet: React.FC<BookingDetailSheetProps> = ({
     setStaffId(currentStaffId);
     setNotes(booking.notes || '');
     setConfirmCancel(false);
+    setConfirmNoShow(false);
+    setCancelReason('');
     setAvailability(null);
     setAvailabilityError('');
   }, [booking?.id, booking?.date, booking?.time, booking?.staffId, booking?.notes, currentStaffId]);
@@ -237,7 +243,7 @@ export const BookingDetailSheet: React.FC<BookingDetailSheetProps> = ({
   };
 
   const runStatusAction = async (
-    action: 'approve' | 'settle' | 'cancel',
+    action: 'approve' | 'settle' | 'cancel' | 'no_show',
     handler: (target: CustomerBooking) => void | Promise<void>
   ) => {
     if (!booking || statusActionRef.current) return;
@@ -297,15 +303,28 @@ export const BookingDetailSheet: React.FC<BookingDetailSheetProps> = ({
               </Button>
             )}
             {confirmCancel ? (
-              <div className="rounded-xl border border-[var(--border-default)] p-3">
+              <div className="rounded-xl border border-[var(--border-default)] p-3 space-y-3">
                 <p className="text-sm text-[var(--text-primary)]">
                   نوبت «{booking.clientName}» ساعت {booking.time} لغو شود؟
                 </p>
-                <div className="mt-3 flex gap-2">
+                <label className="block space-y-1.5">
+                  <span className="text-sm font-medium text-[var(--text-primary)]">دلیل لغو نوبت</span>
+                  <textarea
+                    rows={3}
+                    maxLength={500}
+                    required
+                    value={cancelReason}
+                    onChange={(event) => setCancelReason(event.target.value)}
+                    placeholder="دلیل واقعی لغو را بنویسید…"
+                    className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+                  />
+                  <span className="block text-xs text-[var(--text-muted)]">حداقل ۳ و حداکثر ۵۰۰ نویسه</span>
+                </label>
+                <div className="flex gap-2">
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => setConfirmCancel(false)}
+                    onClick={() => { setConfirmCancel(false); setCancelReason(''); }}
                     disabled={statusAction !== null}
                   >
                     بازگشت
@@ -313,23 +332,58 @@ export const BookingDetailSheet: React.FC<BookingDetailSheetProps> = ({
                   <Button
                     variant="danger"
                     size="sm"
-                    onClick={() => void runStatusAction('cancel', onCancel)}
+                    onClick={() => void runStatusAction('cancel', (target) => onCancel(target, cancelReason.trim()))}
                     isLoading={statusAction === 'cancel'}
+                    disabled={statusAction !== null || cancelReason.trim().length < 3}
+                  >
+                    ثبت لغو نوبت
+                  </Button>
+                </div>
+              </div>
+            ) : confirmNoShow ? (
+              <div className="rounded-xl border border-[var(--border-default)] p-3 space-y-3">
+                <p className="text-sm text-[var(--text-primary)]">
+                  عدم مراجعهٔ مشتری «{booking.clientName}» برای این نوبت ثبت شود؟
+                </p>
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setConfirmNoShow(false)}
                     disabled={statusAction !== null}
                   >
-                    لغو نوبت
+                    بازگشت
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => void runStatusAction('no_show', onMarkNoShow)}
+                    isLoading={statusAction === 'no_show'}
+                    disabled={statusAction !== null}
+                  >
+                    تأیید عدم مراجعه
                   </Button>
                 </div>
               </div>
             ) : (
-              <button
-                type="button"
-                onClick={() => setConfirmCancel(true)}
-                disabled={statusAction !== null}
-                className="w-full h-10 text-sm text-[var(--status-error)] hover:underline cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                لغو نوبت
-              </button>
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setConfirmCancel(true)}
+                  disabled={statusAction !== null}
+                >
+                  لغو نوبت
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setConfirmNoShow(true)}
+                  disabled={statusAction !== null}
+                >
+                  ثبت عدم مراجعه
+                </Button>
+              </div>
             )}
           </div>
         ) : undefined
@@ -365,7 +419,10 @@ export const BookingDetailSheet: React.FC<BookingDetailSheetProps> = ({
         <Fact label="کد پیگیری">
           <span dir="ltr">{booking.trackingCode}</span>
         </Fact>
-        {!editable && booking.notes && <Fact label="یادداشت">{booking.notes}</Fact>}
+        {booking.status === 'cancelled' && booking.cancellationReason && (
+          <Fact label="دلیل لغو">{booking.cancellationReason}</Fact>
+        )}
+        {!editable && booking.notes && <Fact label="یادداشت">{booking.notes}</Fact>
       </dl>
 
       {editable && (

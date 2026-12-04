@@ -157,6 +157,7 @@ function mapAppointmentRow(a: Record<string, any>, salonId: string): SalonAppoin
     paymentMethod: 'in_person',
     createdAt: String(a.created_at || a.createdAt || ''),
     status: a.status,
+    cancellationReason: a.cancellation_reason ?? a.cancellationReason ?? undefined,
     endTime: a.end_time ?? a.endTime ?? null,
     paymentStatus: a.payment_status ?? a.paymentStatus,
     notes: a.notes ?? undefined,
@@ -394,6 +395,7 @@ export function useSalonOps(salonId: string, enabled: boolean) {
         paymentMethod: a.paymentMethod ?? a.payment_method ?? 'in_person',
         createdAt: a.createdAt ?? a.created_at ?? '',
         status: a.status,
+        cancellationReason: a.cancellationReason ?? a.cancellation_reason ?? undefined,
         endTime: a.endTime ?? a.end_time ?? null,
         notes: a.notes ?? null,
       });
@@ -475,9 +477,16 @@ export function useSalonOps(salonId: string, enabled: boolean) {
   const updateAppointmentStatus = useCallback(
     async (appointmentId: string, status: string, reason?: string): Promise<boolean> => {
       try {
+        const normalizedReason = reason?.trim();
+        if (status === 'cancelled' && !normalizedReason) {
+          setError('برای لغو نوبت، دلیل واقعی لغو را وارد کنید.');
+          return false;
+        }
         await api.patch(`/api/salon/${salonId}/appointments/${appointmentId}/status`, {
           status,
-          reason: reason || (status === 'cancelled' ? 'لغو توسط پرسنل سالن' : 'بروزرسانی توسط پرسنل سالن'),
+          reason: normalizedReason || (status === 'no_show'
+            ? 'مشتری در زمان نوبت مراجعه نکرد.'
+            : status === 'completed' ? 'تسویه حضوری توسط پرسنل' : 'بروزرسانی توسط پرسنل سالن'),
         });
         await Promise.all([loadStats(), refreshCalendarAppointments()]);
         return true;

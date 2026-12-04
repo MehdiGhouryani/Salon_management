@@ -415,20 +415,38 @@ export const SalonAppView: React.FC = () => {
     }
   };
 
-  const handleCancel = async (b: CustomerBooking) => {
+  const handleCancel = async (b: CustomerBooking, reason: string) => {
+    if (!reason.trim()) return;
     if (isDemoMode) {
-      updateCustomerBooking(b.id, { status: 'cancelled' });
+      updateCustomerBooking(b.id, { status: 'cancelled', cancellationReason: reason.trim() });
       setSelectedBooking(null);
       addToast({ type: 'info', title: '[شبیه‌سازی دمو] نوبت لغو شد', message: b.clientName });
       return;
     }
 
-    const ok = await ops.updateAppointmentStatus(b.id, 'cancelled', 'لغو توسط پرسنل سالن');
+    const ok = await ops.updateAppointmentStatus(b.id, 'cancelled', reason.trim());
     if (ok) {
       addToast({ type: 'success', title: 'نوبت لغو شد', message: b.clientName });
       setSelectedBooking(null);
     } else {
       addToast({ type: 'error', title: 'لغو نوبت ناموفق بود', message: ops.error });
+    }
+  };
+
+  const handleMarkNoShow = async (b: CustomerBooking) => {
+    if (isDemoMode) {
+      updateCustomerBooking(b.id, { status: 'no_show' });
+      setSelectedBooking(null);
+      addToast({ type: 'info', title: '[شبیه‌سازی دمو] عدم مراجعه ثبت شد', message: b.clientName });
+      return;
+    }
+
+    const ok = await ops.updateAppointmentStatus(b.id, 'no_show', 'مشتری در زمان نوبت مراجعه نکرد.');
+    if (ok) {
+      addToast({ type: 'success', title: 'عدم مراجعه ثبت شد', message: b.clientName });
+      setSelectedBooking(null);
+    } else {
+      addToast({ type: 'error', title: 'ثبت عدم مراجعه ناموفق بود', message: ops.error });
     }
   };
 
@@ -741,6 +759,7 @@ export const SalonAppView: React.FC = () => {
         onApprove={handleApprove}
         onSettle={handleSettle}
         onCancel={handleCancel}
+        onMarkNoShow={handleMarkNoShow}
         onSave={handleSaveBooking}
         onLoadAvailability={!isDemoMode ? ops.loadBookingAvailability : undefined}
         onSms={handleSms}

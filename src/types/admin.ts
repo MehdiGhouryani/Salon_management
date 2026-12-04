@@ -192,6 +192,7 @@ export interface CustomerBooking {
   paymentMethod: 'in_person'; // 100% In-person settlement at salon
   createdAt: string;
   status: 'pending' | 'confirmed' | 'completed' | 'cancelled' | 'no_show';
+  cancellationReason?: string;
   notes?: string;
   isDemo?: boolean;
 }
