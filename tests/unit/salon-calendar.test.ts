@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { CustomerBooking } from '../../src/types/admin';
 import type { SalonException, SalonWorkingHour, StaffWorkingHours, SalonAppointment } from '../../src/hooks/useSalonOps';
 import type { SalonStaffItem } from '../../src/mock/salonDirectoryData';
+import { isValid24HourTime, isValidIsoDateOnOrAfter } from '../../src/utils/booking';
 import {
   addSalonCalendarDays,
   formatSalonCalendarDay,
@@ -173,4 +174,41 @@ describe('weekly appointments calendar rendering', () => {
     expect(html).toContain('تأیید شده');
     expect(html).toContain('سانس همچنان با بررسی مدت خدمت');
   });
+
+  it('validates 24-hour times consistently for Persian and Latin digits', () => {
+    expect(isValid24HourTime('09:30')).toBe(true);
+    expect(isValid24HourTime('۰۹:۳۰')).toBe(true);
+    expect(isValid24HourTime('23:59')).toBe(true);
+    expect(isValid24HourTime('24:00')).toBe(false);
+    expect(isValid24HourTime('12:60')).toBe(false);
+    expect(isValid24HourTime('9:30')).toBe(false);
+  });
+
+  it('accepts real Gregorian dates on or after today and rejects impossible or past dates', () => {
+    expect(isValidIsoDateOnOrAfter('2024-02-29')).toBe(true);
+    expect(isValidIsoDateOnOrAfter('2026-02-29')).toBe(false);
+    expect(isValidIsoDateOnOrAfter('2026-12-05', '2026-12-04')).toBe(true);
+    expect(isValidIsoDateOnOrAfter('2026-12-03', '2026-12-04')).toBe(false);
+    expect(isValidIsoDateOnOrAfter('04-12-2026')).toBe(false);
+  });
+
+  it('renders staff filter and a day/time quick-booking action', () => {
+    const html = renderToStaticMarkup(React.createElement(WeeklyAppointmentsCalendar, {
+      dates: ['2026-12-05'],
+      todayIso: '2026-12-04',
+      appointments: [appointment],
+      workingHours: [saturdayHours],
+      staffHours: [],
+      exceptions: [],
+      staff: [staff],
+      onOpenBooking: () => undefined,
+      onCreateBooking: () => undefined,
+    }));
+
+    expect(html).toContain('فیلتر متخصص تقویم');
+    expect(html).toContain('ساعت شروع');
+    expect(html).toContain('ثبت نوبت');
+    expect(html).toContain('type="time"');
+  });
+
 });
