@@ -170,9 +170,14 @@ describe('Staff schedule (Phase 10, integration)', () => {
 
   it('validates hours entries: bad day, bad time format, inverted range', async () => {
     for (const body of [
-      { hours: [{ dayOfWeek: 9, startTime: '09:00', endTime: '17:00', isClosed: false }] },
+      { hours: [{ dayOfWeek: 9, startTime: '09:30', endTime: '17:00', isClosed: false }] },
       { hours: [{ dayOfWeek: 0, startTime: '9:00', endTime: '17:00', isClosed: false }] },
-      { hours: [{ dayOfWeek: 0, startTime: '17:00', endTime: '09:00', isClosed: false }] },
+      { hours: [{ dayOfWeek: 0, startTime: '17:00', endTime: '09:30', isClosed: false }] },
+      { hours: [{ dayOfWeek: 0, startTime: '09:30', endTime: '17:00', isClosed: 'false' }] },
+      { hours: [
+        { dayOfWeek: 0, startTime: '09:30', endTime: '17:00', isClosed: false },
+        { dayOfWeek: 0, startTime: '10:00', endTime: '16:00', isClosed: false },
+      ] },
     ]) {
       const res = await fetch(`${baseUrl}/api/salon/sal-101/working-hours/staff/stf-101`, {
         method: 'PUT',
@@ -185,6 +190,18 @@ describe('Staff schedule (Phase 10, integration)', () => {
     }
   });
 
+  it('does not allow a specialist schedule to extend beyond salon opening hours', async () => {
+    const response = await fetch(`${baseUrl}/api/salon/sal-101/working-hours/staff/stf-101`, {
+      method: 'PUT',
+      headers: authHeaders(ownerToken),
+      body: JSON.stringify({
+        hours: [{ dayOfWeek: 0, startTime: '08:00', endTime: '17:00', isClosed: false }],
+      }),
+    });
+    expect(response.status).toBe(400);
+    expect((await response.json()).error).toBe('STAFF_HOURS_OUTSIDE_SALON');
+  });
+
   it('hours for a staff member of another salon are not reachable (404)', async () => {
     const res = await fetch(`${baseUrl}/api/salon/sal-101/working-hours/staff/t3-stf-1`, {
       method: 'PUT',
@@ -193,6 +210,105 @@ describe('Staff schedule (Phase 10, integration)', () => {
     });
     expect(res.status).toBe(404);
     expect((await res.json()).error).toBe('STAFF_NOT_FOUND');
+  });
+});
+
+describe('Schedule exceptions (integration)', () => {
+  const exceptionUrl = () => `${baseUrl}/api/salon/sal-101/exceptions`;
+
+  it('creates, lists and deletes a timed break for one specialist', async () => {
+    const create = await fetch(exceptionUrl(), {
+      method: 'POST',
+      headers: authHeaders(ownerToken),
+      body: JSON.stringify({
+        staffId: 'stf-101',
+        startDate: STATUS_BOOKING_DATE,
+        endDate: STATUS_BOOKING_DATE,
+        startTime: '12:00',
+        endTime: '13:00',
+        reason: 'استراحت آزمایشی متخصص',
+        exceptionType: 'personal',
+        isAvailable: false,
+      }),
+    });
+    expect(create.status).toBe(201);
+    const createdData = await create.json();
+    expect(createdData.exception).toMatchObject({
+      staff_id: 'stf-101',
+      start_date: STATUS_BOOKING_DATE,
+      end_date: STATUS_BOOKING_DATE,
+      start_time: '12:00',
+      end_time: '13:00',
+      reason: 'استراحت آزمایشی متخصص',
+      exception_type: 'personal',
+      is_available: false,
+    });
+    const exceptionId = createdData.exception.id;
+
+    try {
+      const list = await fetch(`${baseUrl}/api/salon/sal-101/working-hours`, {
+        headers: authHeaders(ownerToken),
+      });
+      expect(list.status).toBe(200);
+      const data = await list.json();
+      expect(data.exceptions.some((item: any) => item.id === exceptionId)).toBe(true);
+    } finally {
+      const removed = await fetch(`${exceptionUrl()}/${exceptionId}`, {
+        method: 'DELETE',
+        headers: authHeaders(ownerToken),
+      });
+      expect(removed.status).toBe(200);
+    }
+
+    const afterDelete = await fetch(`${baseUrl}/api/salon/sal-101/working-hours`, {
+      headers: authHeaders(ownerToken),
+    });
+    expect((await afterDelete.json()).exceptions.some((item: any) => item.id === exceptionId)).toBe(false);
+  });
+
+  it('rejects malformed dates, unmatched or inverted times, invalid types and positive extra-hour exceptions', async () => {
+    const validBase = {
+      startDate: STATUS_BOOKING_DATE,
+      endDate: STATUS_BOOKING_DATE,
+      reason: 'استثنای نامعتبر آزمایشی',
+      exceptionType: 'personal',
+      isAvailable: false,
+    };
+    const invalidPayloads = [
+      { ...validBase, startDate: '2026-02-31' },
+      { ...validBase, startTime: '12:00' },
+      { ...validBase, startTime: '13:00', endTime: '12:00' },
+      { ...validBase, startTime: '09:00', endTime: '24:00' },
+      { ...validBase, exceptionType: 'unknown_type' },
+      { ...validBase, isAvailable: true },
+      { ...validBase, reason: '   ' },
+    ];
+
+    for (const payload of invalidPayloads) {
+      const response = await fetch(exceptionUrl(), {
+        method: 'POST',
+        headers: authHeaders(ownerToken),
+        body: JSON.stringify(payload),
+      });
+      expect(response.status).toBe(400);
+    }
+  });
+
+  it('cannot attach an exception to staff outside the current salon', async () => {
+    const response = await fetch(exceptionUrl(), {
+      method: 'POST',
+      headers: authHeaders(ownerToken),
+      body: JSON.stringify({
+        staffId: 't3-stf-1',
+        startDate: STATUS_BOOKING_DATE,
+        endDate: STATUS_BOOKING_DATE,
+        reason: 'مرخصی متخصص سالن دیگر',
+        exceptionType: 'sick_leave',
+        isAvailable: false,
+      }),
+    });
+    expect(response.status).toBe(404);
+    expect((await response.json()).error).toBe('STAFF_NOT_FOUND');
   });
 });
 
