@@ -2,6 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { Button } from '../ui/Button';
 import { PageTitle } from './PageTitle';
 import { formatNumber, shortDate } from '../../utils/formatters';
+import { Download } from 'lucide-react';
+import { exportToCsv } from '../../utils/formatters';
+import { buildSalonOperationsReportExportRows } from '../../utils/salonOperationsReportExport';
 import type { SalonOperationsReport } from '../../hooks/useSalonOps';
 
 interface SalonReportsViewProps {
@@ -77,6 +80,14 @@ export const SalonReportsView: React.FC<SalonReportsViewProps> = ({ onBack, onLo
   const validRange = Boolean(from && to && rangeDays >= 0 && rangeDays <= 365);
   const applyRange = () => {
     if (validRange) setAppliedRange({ from, to });
+  };
+
+  const exportReport = () => {
+    if (!report || loading) return;
+    exportToCsv(
+      `salon-operations-${report.range.from}-${report.range.to}`,
+      buildSalonOperationsReportExportRows(report)
+    );
   };
 
   const summary = report?.summary;
@@ -174,9 +185,21 @@ export const SalonReportsView: React.FC<SalonReportsViewProps> = ({ onBack, onLo
           </section>
 
           <section className="mt-5 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)]">
-            <div className="border-b border-[var(--border-subtle)] px-4 py-3">
-              <h2 className="text-sm font-semibold text-[var(--text-primary)]">عملکرد متخصص‌ها</h2>
-              <p className="mt-1 text-xs text-[var(--text-muted)]">مقایسه بر اساس نوبت‌های ثبت‌شده و مبلغ وصول‌شده</p>
+            <div className="flex flex-col gap-3 border-b border-[var(--border-subtle)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="text-sm font-semibold text-[var(--text-primary)]">عملکرد متخصص‌ها</h2>
+                <p className="mt-1 text-xs text-[var(--text-muted)]">مقایسه بر اساس نوبت‌های ثبت‌شده و مبلغ وصول‌شده</p>
+              </div>
+              <Button
+                variant="outline"
+                size="md"
+                onClick={exportReport}
+                disabled={!report || loading}
+                leftIcon={<Download size={16} />}
+                aria-label="دانلود فایل CSV گزارش کامل"
+              >
+                دانلود CSV
+              </Button>
             </div>
             {report.staff.length === 0 ? (
               <p className="p-5 text-center text-sm text-[var(--text-muted)]">در این بازه نوبتی ثبت نشده است.</p>
