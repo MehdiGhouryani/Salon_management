@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { CalendarDays, Clock3, Plus } from 'lucide-react';
 import type { CustomerBooking } from '../../types/admin';
 import type { SalonStaffItem } from '../../mock/salonDirectoryData';
-import { timeToMinutes, isTodayLabel } from '../../utils/booking';
+import { timeToMinutes, isTodayLabel, isValid24HourTime } from '../../utils/booking';
 import { toPersianDigits } from '../../utils/formatters';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
@@ -426,7 +426,7 @@ export const WeeklyAppointmentsCalendar: React.FC<WeeklyAppointmentsCalendarProp
                         <Button
                           size="sm"
                           leftIcon={<Plus className="h-4 w-4" />}
-                          disabled={!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(draftTimes[date] || '')}
+                          disabled={!isValid24HourTime(draftTimes[date] || '')}
                           onClick={() => onCreateBooking(
                             date,
                             draftTimes[date],
