@@ -302,6 +302,66 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL repositories — migrations & per
     expect(persistedTransitions).toHaveLength(1);
     expect(persistedTransitions[0].new_status).toBe(finalAppointment?.status);
   });
+
+  it('aggregates operational and financial reports from real PostgreSQL rows', async () => {
+    const rows = [
+      { id: 't3-report-completed', code: 'T3-REP-COMP', date: '2035-02-01', price: 510000, status: 'completed' as const },
+      { id: 't3-report-confirmed', code: 'T3-REP-CONF', date: '2035-02-02', price: 320000, status: 'confirmed' as const },
+      { id: 't3-report-cancelled', code: 'T3-REP-CANC', date: '2035-02-03', price: 270000, status: 'cancelled' as const },
+      { id: 't3-report-no-show', code: 'T3-REP-NOSH', date: '2035-02-04', price: 200000, status: 'no_show' as const },
+    ];
+
+    for (const [index, row] of rows.entries()) {
+      await db.appointmentRepository.create({
+        id: row.id,
+        trackingCode: row.code,
+        salonId: db.fixtures.salonId,
+        serviceId: db.fixtures.serviceId,
+        staffId: db.fixtures.staffId,
+        clientName: 'گزارش PostgreSQL ' + index,
+        clientPhone: '09370000150',
+        bookingDate: row.date,
+        bookingTime: '08:00',
+        endTime: '09:00',
+        price: row.price,
+        paymentStatus: 'pending',
+        status: 'confirmed',
+        isDemo: false,
+      });
+    }
+
+    await db.appointmentRepository.updateStatus(rows[0].id, 'completed', 'تست گزارش', 'تسویه گزارش');
+    await db.appointmentRepository.updateStatus(rows[2].id, 'cancelled', 'تست گزارش', 'لغو گزارش');
+    await db.appointmentRepository.updateStatus(rows[3].id, 'no_show', 'تست گزارش', 'عدم مراجعه گزارش');
+
+    const report = await db.appointmentRepository.getSalonOperationsReport(
+      db.fixtures.salonId,
+      '2035-02-01',
+      '2035-02-04'
+    );
+
+    expect(report.summary).toMatchObject({
+      totalAppointments: 4,
+      pendingCount: 0,
+      confirmedCount: 1,
+      completedCount: 1,
+      cancelledCount: 1,
+      noShowCount: 1,
+      collectedRevenue: 510000,
+      pendingCollectionRevenue: 320000,
+      cancelledBookingValue: 270000,
+      noShowBookingValue: 200000,
+    });
+    expect(report.staff).toHaveLength(1);
+    expect(report.staff[0]).toMatchObject({
+      staffId: db.fixtures.staffId,
+      totalAppointments: 4,
+      completedCount: 1,
+      cancelledCount: 1,
+      noShowCount: 1,
+      collectedRevenue: 510000,
+    });
+  });
 });
 
 describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL schema integrity & canonical dates (Phase 06)', () => {
