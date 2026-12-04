@@ -49,7 +49,9 @@ healthRouter.get('/ready', async (_req: Request, res: Response) => {
         status: 'unreachable',
         configured: true,
         latencyMs: dbHealth.latencyMs,
-        error: dbHealth.error,
+        // Do not expose internal hostnames, network errors or driver details
+        // through a public readiness endpoint. Operators can correlate the
+        // request ID with server-side logs when diagnosing an outage.
       },
       subsystems: {
         database: 'unreachable',

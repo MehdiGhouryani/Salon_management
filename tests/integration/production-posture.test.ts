@@ -100,6 +100,8 @@ describe('Production HTTP posture (spawned node server.ts, unreachable probe DB)
     const ready = await readyRes.json();
     expect(ready.database.configured).toBe(true);
     expect(ready.database.status).toBe('unreachable');
+    expect(ready.database).not.toHaveProperty('error');
+    expect(JSON.stringify(ready)).not.toContain('127.0.0.1');
 
     // 3. Production security headers on static responses
     const indexRes = await fetch(`${BASE}/`);

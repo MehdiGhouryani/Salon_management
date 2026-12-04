@@ -57,5 +57,9 @@ export function createApp(): Express {
   // Trap all unknown /api/* requests with a strict JSON 404
   app.all('/api/*', apiNotFoundHandler);
 
+  // Keep the API application complete even when mounted without server/index.ts
+  // (e.g. integration tests or an embedded HTTP server).
+  app.use(errorHandlerMiddleware);
+
   return app;
 }

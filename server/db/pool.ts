@@ -229,14 +229,19 @@ export async function checkDbHealth(): Promise<{
   }
 
   const startTime = Date.now();
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
   try {
     const pool = getPool();
-    // Test with timeout
+    // Bound the probe without leaving a timer alive after a successful/failed
+    // query. Readiness is polled repeatedly, so dangling timers accumulate.
     const result = await Promise.race([
       pool.query('SELECT 1 AS health_check'),
-      new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error('Database health check timed out (3000ms)')), 3000)
-      ),
+      new Promise<never>((_, reject) => {
+        timeoutId = setTimeout(
+          () => reject(new Error('Database health check timed out (3000ms)')),
+          3000
+        );
+      }),
     ]);
 
     const latencyMs = Date.now() - startTime;
@@ -256,6 +261,8 @@ export async function checkDbHealth(): Promise<{
       latencyMs,
       error: sanitizedError,
     };
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
   }
 }
 

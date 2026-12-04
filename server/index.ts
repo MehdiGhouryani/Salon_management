@@ -69,7 +69,8 @@ export async function startServer(): Promise<{ app: Express; server: Server }> {
     });
   }
 
-  // Centralized Error Handler (must be mounted after routes/middleware)
+  // Outer safety net for errors raised by downstream Vite/static middleware.
+  // API routes already have the same handler inside createApp().
   app.use(errorHandlerMiddleware);
 
   // Bind to host and port

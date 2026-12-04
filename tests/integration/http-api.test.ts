@@ -1414,3 +1414,20 @@ describe('Platform integration settings API security', () => {
     expect((await response.json()).error).toBe('INTEGRATION_NOT_SUPPORTED');
   });
 });
+
+
+describe('Central Express error handling', () => {
+  it('returns a structured 400 response for malformed JSON sent to createApp()', async () => {
+    const response = await fetch(`${baseUrl}/api/auth/otp/request`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"phone":',
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.headers.get('content-type')).toContain('application/json');
+    const body = await response.json();
+    expect(body.success).toBe(false);
+    expect(body.error.code).toBe('BAD_REQUEST');
+  });
+});

@@ -48,10 +48,15 @@ export function errorHandlerMiddleware(
   // PostgreSQL (fail-closed by design, never a silent fallback or fake success).
   const isDatabaseUnavailable =
     err?.name === 'DatabaseUnavailableError' || err?.code === 'DATABASE_UNAVAILABLE';
+  // Express/body-parser errors expose `status`, while application errors use
+  // `statusCode`. Honor either validated HTTP status instead of turning a
+  // malformed client request into a misleading 500.
+  const reportedStatus = err?.statusCode ?? err?.status;
   const statusCode = isDatabaseUnavailable
     ? 503
-    : typeof err.statusCode === 'number' && err.statusCode >= 400 && err.statusCode < 600
-      ? err.statusCode
+    : typeof reportedStatus === 'number' && Number.isInteger(reportedStatus) &&
+        reportedStatus >= 400 && reportedStatus < 600
+      ? reportedStatus
       : 500;
 
   // Log error message safely on the server
