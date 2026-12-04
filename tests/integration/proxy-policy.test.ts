@@ -51,13 +51,14 @@ async function waitForLive(url: string, timeoutMs = 20000): Promise<void> {
   throw new Error(`Server did not become live: ${url}`);
 }
 
-async function hitOtpVerify(port: number, xff?: string): Promise<Response> {
+async function hitOtpVerify(port: number, xff?: string, requestId?: string): Promise<Response> {
   return fetch(`http://127.0.0.1:${port}/api/auth/otp/verify`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       'X-Nobatara-Client': 'test',
       ...(xff ? { 'X-Forwarded-For': xff } : {}),
+      ...(requestId ? { 'X-Request-Id': requestId } : {}),
     },
     body: JSON.stringify({ phone: '09121234567', code: '000000', purpose: 'login' }),
   });
@@ -98,8 +99,18 @@ describe.skipIf(!PROXY_TEST_DATABASE_URL)('Client-IP trust policy (spawned produ
     // clients stay distinct, so 15 requests must NOT trip
     // the 12-per-window cap.
     const statuses: number[] = [];
+    const spoofedRequestId = 'client-forged-request-id';
     for (let i = 0; i < 15; i++) {
-      const res = await hitOtpVerify(3213, `10.1.${Math.floor(i / 255)}.${i + 1}`);
+      const res = await hitOtpVerify(
+        3213,
+        `10.1.${Math.floor(i / 255)}.${i + 1}`,
+        i === 0 ? spoofedRequestId : undefined
+      );
+      if (i === 0) {
+        const responseRequestId = res.headers.get('x-request-id');
+        expect(responseRequestId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+        expect(responseRequestId).not.toBe(spoofedRequestId);
+      }
       statuses.push(res.status);
     }
     expect(statuses.filter((s) => s === 429).length).toBe(0);

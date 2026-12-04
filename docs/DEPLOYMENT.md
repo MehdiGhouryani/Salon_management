@@ -80,7 +80,7 @@ reports latency + reachability; alert on `unhealthy` for >1 minute.
 - **Liveness** `/api/health/live` - process only; keep load-balancer checks here.
 - **Readiness** `/api/health/ready` - DB probe; remove from rotation while unhealthy.
 - **Graceful shutdown** - SIGTERM closes the HTTP server, drains the DB pool, exits.
-- **Structured logs** - every HTTP line is JSON (`{ts, level, requestId, method, path, status, durationMs}`); `X-Request-Id` response header correlates a client report to server logs. Query strings are never logged.
+- **Structured logs** - every HTTP line is JSON (`{ts, level, requestId, method, path, status, durationMs}`); the server generates a fresh UUID for `X-Request-Id` and ignores client-supplied values, including behind trusted proxies. Query strings are never logged.
 - **Metrics (minimum set)** - health readiness status, HTTP 5xx rate (log-derived), DB latency from `checkDbHealth`, OTP request/429 counts (log-derived).
 
 ## 6. Security runbook (summary - full policy in docs/SECURITY.md)

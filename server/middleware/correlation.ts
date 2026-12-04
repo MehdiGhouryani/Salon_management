@@ -4,11 +4,11 @@ import crypto from 'crypto';
 /**
  * Phase 16: request correlation + structured logging.
  *
- * Every request receives an `x-request-id` (client-supplied IDs are accepted
- * only from trusted proxies — with default trust proxy=0 the header is
- * ignored and an ID is generated). The ID flows into the response header and
- * every subsequent log line for that request, making failures traceable
- * across server logs without exposing any request payload.
+ * Every request receives a cryptographically random server-generated
+ * `x-request-id`. Incoming values are never trusted: even when a reverse
+ * proxy is configured, an arbitrary client can still send this header unless
+ * the proxy actively strips and replaces it. The server-generated ID flows
+ * into the response and logs without exposing request payloads.
  */
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -20,9 +20,9 @@ declare global {
 }
 
 export function correlationIdMiddleware(req: Request, res: Response, next: NextFunction): void {
-  const trusted = req.app.get('trust proxy');
-  const fromProxy = trusted ? req.header('x-request-id') : undefined;
-  const requestId = fromProxy || crypto.randomUUID();
+  // Do not reflect a client-controlled header into logs. Express proxy trust
+  // governs client-IP derivation, but does not authenticate X-Request-Id.
+  const requestId = crypto.randomUUID();
 
   req.requestId = requestId;
   res.setHeader('X-Request-Id', requestId);
