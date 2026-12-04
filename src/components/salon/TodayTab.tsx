@@ -254,6 +254,7 @@ export const TodayTab: React.FC<TodayTabProps> = ({
         }
       />
 
+      {onLoadCalendarRange && (
       <div className="mt-4 mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="inline-flex rounded-xl bg-[var(--bg-elevated)] p-1" role="group" aria-label="نمایش نوبت‌ها">
           <button
@@ -308,6 +309,7 @@ export const TodayTab: React.FC<TodayTabProps> = ({
           </div>
         )}
       </div>
+      )}
 
       {view === 'list' && loading && (
         <div className="mb-4 flex items-center gap-2 text-sm text-[var(--text-secondary)]">
