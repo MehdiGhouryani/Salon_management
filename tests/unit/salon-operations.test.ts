@@ -95,6 +95,7 @@ describe('Staff-based daily capacity', () => {
     const shortSchedules = calculateStaffCapacity(
       ['staff-a', 'staff-b'],
       [
+        salonHours[0],
         { ...salonHours[0], id: 'wh-a', staff_id: 'staff-a', start_time: '09:00', end_time: '09:30' },
         { ...salonHours[0], id: 'wh-b', staff_id: 'staff-b', start_time: '09:00', end_time: '09:30' },
       ],

@@ -176,7 +176,8 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
         </SettingsSection>
 
         {!isDemoMode && (
-          <SettingsSection title="ساعات کاری سالن" description="برنامه هفتگی سالن برای محاسبه زمان‌های قابل رزرو استفاده می‌شود.">
+          <>
+            <SettingsSection title="ساعات کاری سالن" description="برنامه هفتگی سالن برای محاسبه زمان‌های قابل رزرو استفاده می‌شود.">
             <div className="space-y-3">
               {hoursDraft.map((day) => (
                 <div key={day.dayOfWeek} className="grid grid-cols-1 sm:grid-cols-[minmax(8rem,1fr)_1fr_1fr] items-center gap-3 rounded-xl border border-[var(--border-subtle)] p-3">
@@ -216,16 +217,17 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
                 ذخیره ساعات کاری
               </Button>
             </div>
-          </SettingsSection>
-          <ScheduleManagementSection
-            staff={staff}
-            workingHours={workingHours}
-            staffHours={staffHours}
-            exceptions={exceptions}
-            onSaveStaffHours={onSaveStaffHours}
-            onAddException={onAddException}
-            onDeleteException={onDeleteException}
-          />
+            </SettingsSection>
+            <ScheduleManagementSection
+              staff={staff}
+              workingHours={workingHours}
+              staffHours={staffHours}
+              exceptions={exceptions}
+              onSaveStaffHours={onSaveStaffHours}
+              onAddException={onAddException}
+              onDeleteException={onDeleteException}
+            />
+          </>
         )}
 
         <SettingsSection title="نوبت‌دهی">

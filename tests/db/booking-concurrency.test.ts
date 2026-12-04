@@ -418,10 +418,11 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL booking rules & rollback (Phase 0
   });
 
   it('a holiday exception blocks bookings for that date', async () => {
+    const holidayDate = shiftIsoDate(BOOKING_DATE, 6); // future Friday, independent of today's clock
     await db.salonRepository.addAvailabilityException({
       salonId: db.fixtures.salonId,
-      startDate: FRIDAY_DATE,
-      endDate: FRIDAY_DATE,
+      startDate: holidayDate,
+      endDate: holidayDate,
       reason: 'تعطیلی آزمایشی فاز ۹',
       exceptionType: 'holiday',
       isAvailable: false,
@@ -432,7 +433,7 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL booking rules & rollback (Phase 0
         salonId: db.fixtures.salonId,
         serviceId: db.fixtures.serviceId,
         staffId: db.fixtures.staffId,
-        bookingDate: FRIDAY_DATE,
+        bookingDate: holidayDate,
         bookingTime: '10:00',
         clientName: 'روز تعطیل',
         clientPhone: '09370000506',

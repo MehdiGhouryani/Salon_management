@@ -111,18 +111,29 @@ describe('Working hours fail-safe and staff override (unit, in-memory)', () => {
     expect(hours.end).toBe('18:00');
   });
 
-  it('staff-level hours override salon-level; closed staff rows block', () => {
+  it('staff hours narrow the salon window and cannot open a closed salon day', () => {
     const ctx = {
       ...baseCtx(),
       workingHours: [
         { salon_id: 'x', staff_id: null, day_of_week: 0, start_time: '09:00', end_time: '18:00', is_closed: false },
         { salon_id: 'x', staff_id: 'stf-9', day_of_week: 0, start_time: '10:00', end_time: '16:00', is_closed: false },
         { salon_id: 'x', staff_id: 'stf-closed', day_of_week: 0, start_time: '00:00', end_time: '00:00', is_closed: true },
+        { salon_id: 'x', staff_id: 'stf-extended', day_of_week: 0, start_time: '08:00', end_time: '20:00', is_closed: false },
       ],
     } as never;
-    const staffHours = effectiveWorkingHours(ctx, 'stf-9') as { start: string; end: string };
-    expect(staffHours.start).toBe('10:00');
+
+    expect(effectiveWorkingHours(ctx, 'stf-9')).toEqual({ start: '10:00', end: '16:00' });
+    expect(effectiveWorkingHours(ctx, 'stf-extended')).toEqual({ start: '09:00', end: '18:00' });
     expect('closed' in effectiveWorkingHours(ctx, 'stf-closed')).toBe(true);
+
+    const closedSalonContext = {
+      ...baseCtx(),
+      workingHours: [
+        { salon_id: 'x', staff_id: null, day_of_week: 0, start_time: '00:00', end_time: '00:00', is_closed: true },
+        { salon_id: 'x', staff_id: 'stf-open', day_of_week: 0, start_time: '09:00', end_time: '17:00', is_closed: false },
+      ],
+    } as never;
+    expect('closed' in effectiveWorkingHours(closedSalonContext, 'stf-open')).toBe(true);
   });
 });
 

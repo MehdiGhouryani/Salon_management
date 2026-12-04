@@ -151,7 +151,7 @@ describe('Staff schedule (Phase 10, integration)', () => {
       headers: authHeaders(ownerToken),
       body: JSON.stringify({
         hours: [
-          { dayOfWeek: 0, startTime: '09:00', endTime: '17:00', isClosed: false },
+          { dayOfWeek: 0, startTime: '09:30', endTime: '17:00', isClosed: false },
           { dayOfWeek: 6, startTime: '00:00', endTime: '00:00', isClosed: true },
         ],
       }),
@@ -165,7 +165,7 @@ describe('Staff schedule (Phase 10, integration)', () => {
     const stf = data.staffHours?.find((s: any) => s.staffId === 'stf-101');
     expect(stf).toBeTruthy();
     expect(stf.hours.length).toBe(2);
-    expect(stf.hours[0].start_time).toBe('09:00');
+    expect(stf.hours[0].start_time).toBe('09:30');
   });
 
   it('validates hours entries: bad day, bad time format, inverted range', async () => {
@@ -189,7 +189,7 @@ describe('Staff schedule (Phase 10, integration)', () => {
     const res = await fetch(`${baseUrl}/api/salon/sal-101/working-hours/staff/t3-stf-1`, {
       method: 'PUT',
       headers: authHeaders(ownerToken),
-      body: JSON.stringify({ hours: [{ dayOfWeek: 0, startTime: '09:00', endTime: '17:00', isClosed: false }] }),
+      body: JSON.stringify({ hours: [{ dayOfWeek: 0, startTime: '09:30', endTime: '17:00', isClosed: false }] }),
     });
     expect(res.status).toBe(404);
     expect((await res.json()).error).toBe('STAFF_NOT_FOUND');
@@ -705,7 +705,7 @@ describe('Status transitions & manual booking (Phase 10, integration)', () => {
   it('invalid transition: completed appointment cannot become cancelled (409)', async () => {
     const created = await bookingService.createBooking({
       salonId: 'sal-101', serviceId: 'srv-101', staffId: 'stf-101',
-      bookingDate: STATUS_BOOKING_DATE, bookingTime: '09:00',
+      bookingDate: STATUS_BOOKING_DATE, bookingTime: '10:00',
       clientName: 'تست گذار وضعیت', clientPhone: '09362000003',
       ipAddress: '127.0.0.1', userAgent: 'ops-test',
     });
