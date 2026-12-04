@@ -11,6 +11,24 @@ import { test, expect, requestUiOtpCode } from './helpers/testIsolation';
 
 const STAFF_PHONE = '09361000005';
 
+function getTehranIsoDate(date: Date): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    calendar: 'gregory',
+    timeZone: 'Asia/Tehran',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+function getSaturdayWeekStart(isoDate: string): string {
+  const date = new Date(`${isoDate}T12:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 1) % 7));
+  return date.toISOString().slice(0, 10);
+}
+
 test('salon member logs in, reads real dashboard, books walk-in, settles it', async ({ page }) => {
   // Seed: make sure this phone has a sal-101 membership (dev in-memory repo).
   // Production/CI: the account is provisioned by db:seed / admin bootstrap.
@@ -62,11 +80,13 @@ test('salon member logs in, reads real dashboard, books walk-in, settles it', as
 
   // Open the Saturday–Friday calendar, move to tomorrow's week, and filter to one specialist.
   await page.getByRole('button', { name: 'تقویم هفته' }).click();
-  const tomorrowIso = new Intl.DateTimeFormat('en-CA', {
-    calendar: 'gregory',
-    timeZone: 'Asia/Tehran',
-  }).format(new Date(Date.now() + 86_400_000));
-  await page.getByRole('button', { name: 'هفته بعد' }).click();
+  const todayIso = getTehranIsoDate(new Date());
+  const tomorrowDate = new Date(`${todayIso}T12:00:00.000Z`);
+  tomorrowDate.setUTCDate(tomorrowDate.getUTCDate() + 1);
+  const tomorrowIso = tomorrowDate.toISOString().slice(0, 10);
+  if (getSaturdayWeekStart(tomorrowIso) !== getSaturdayWeekStart(todayIso)) {
+    await page.getByRole('button', { name: 'هفته بعد' }).click();
+  }
   await page.getByLabel('فیلتر متخصص تقویم').selectOption({ label: 'الناز افشار' });
 
   // Choose the date and start time directly in that day's calendar card.

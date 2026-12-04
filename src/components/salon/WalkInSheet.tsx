@@ -7,6 +7,29 @@ import { SalonServiceItem, SalonStaffItem } from '../../mock/salonDirectoryData'
 import { isValidMobile, toLatinDigits } from '../../utils/formatters';
 import { SLOTS, isValid24HourTime, isValidIsoDateOnOrAfter } from '../../utils/booking';
 
+/**
+ * Restrict manual-booking services to the selected specialist when assignment
+ * metadata is available. Demo/legacy staff records without assignment metadata
+ * retain the existing unfiltered catalogue.
+ */
+export function getWalkInServicesForStaff(
+  services: SalonServiceItem[],
+  member?: SalonStaffItem
+): SalonServiceItem[] {
+  if (!member) return services;
+
+  const hasAssignmentMetadata =
+    Array.isArray(member.assignedServiceIds) ||
+    Array.isArray(member.assignedServices);
+  if (!hasAssignmentMetadata) return services;
+
+  const assignedServiceIds = new Set([
+    ...(member.assignedServiceIds ?? []),
+    ...(member.assignedServices ?? []).map((assignment) => assignment.serviceId),
+  ]);
+  return services.filter((service) => assignedServiceIds.has(service.id));
+}
+
 export interface WalkInValues {
   clientName: string;
   clientPhone: string;
@@ -48,7 +71,7 @@ export const WalkInSheet: React.FC<WalkInSheetProps> = ({
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [serviceId, setServiceId] = useState('');
-  const [staffName, setStaffName] = useState('');
+  const [staffId, setStaffId] = useState('');
   const todayInTehran = new Intl.DateTimeFormat('en-CA', {
     calendar: 'gregory',
     timeZone: 'Asia/Tehran',
@@ -62,18 +85,21 @@ export const WalkInSheet: React.FC<WalkInSheetProps> = ({
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
+  const selectedStaff = staff.find((member) => member.id === staffId);
+  const availableServices = getWalkInServicesForStaff(services, selectedStaff);
 
   useEffect(() => {
     if (!isOpen) return;
     setName('');
     setPhone('');
-    setServiceId(services[0]?.id ?? '');
-    setStaffName(
-      staff.find((member) => member.id === initialStaffId)?.name ?? staff[0]?.name ?? ''
-    );
+    const nextStaff = staff.find((member) => member.id === initialStaffId) ?? staff[0];
+    const nextServices = getWalkInServicesForStaff(services, nextStaff);
+    const nextService = nextServices[0];
+    setStaffId(nextStaff?.id ?? '');
+    setServiceId(nextService?.id ?? '');
     setTime(toLatinDigits(initialBookingTime || '16:00'));
     setBookingDate(initialBookingDate || todayInTehran);
-    setPrice(services[0] ? String(services[0].price) : '');
+    setPrice(nextService ? String(nextService.price) : '');
     setSubmitted(false);
     setSubmitting(false);
     setSubmitError('');
@@ -86,8 +112,9 @@ export const WalkInSheet: React.FC<WalkInSheetProps> = ({
       : submitted && !isValidMobile(phone)
         ? 'شماره باید با ۰۹ شروع شود و ۱۱ رقم باشد.'
         : undefined;
-  const selectionError = submitted && (!serviceId || !staffName)
-    ? 'انتخاب خدمت و متخصص الزامی است.'
+  const selectionError = submitted &&
+    (!serviceId || !staffId || !availableServices.some((service) => service.id === serviceId))
+    ? 'انتخاب یک خدمت مجاز و متخصص الزامی است.'
     : undefined;
   const validDate = isValidIsoDateOnOrAfter(bookingDate, todayInTehran);
   const dateError = submitted && !validDate
@@ -101,9 +128,17 @@ export const WalkInSheet: React.FC<WalkInSheetProps> = ({
     if (submitting) return;
     setSubmitted(true);
     setSubmitError('');
-    if (!name.trim() || !isValidMobile(phone) || !serviceId || !staffName || !validDate || !validTime) return;
+    if (
+      !name.trim() ||
+      !isValidMobile(phone) ||
+      !serviceId ||
+      !staffId ||
+      !availableServices.some((service) => service.id === serviceId) ||
+      !validDate ||
+      !validTime
+    ) return;
 
-    const service = services.find((s) => s.id === serviceId);
+    const service = availableServices.find((item) => item.id === serviceId);
     setSubmitting(true);
     try {
       const ok = await onSubmit({
@@ -111,8 +146,8 @@ export const WalkInSheet: React.FC<WalkInSheetProps> = ({
         clientPhone: phone.trim(),
         serviceName: service?.name ?? '',
         serviceId: service?.id ?? '',
-        staffName,
-        staffId: staff.find((st) => st.name === staffName)?.id ?? '',
+        staffName: selectedStaff?.name ?? '',
+        staffId,
         time: toLatinDigits(time),
         bookingDate,
         price: Math.max(0, parseInt(price, 10) || 0),
@@ -163,20 +198,36 @@ export const WalkInSheet: React.FC<WalkInSheetProps> = ({
         <Select
           label="خدمت"
           value={serviceId}
+          disabled={availableServices.length === 0}
           onChange={(e) => {
             setServiceId(e.target.value);
-            const s = services.find((x) => x.id === e.target.value);
-            if (s) setPrice(String(s.price));
+            const selectedService = availableServices.find((service) => service.id === e.target.value);
+            if (selectedService) setPrice(String(selectedService.price));
           }}
-          options={services.map((s) => ({ value: s.id, label: s.name }))}
+          options={availableServices.map((service) => ({ value: service.id, label: service.name }))}
         />
+        {availableServices.length === 0 && (
+          <p role="status" className="text-xs text-[var(--status-error)]">
+            برای این متخصص هنوز خدمتی تخصیص داده نشده است. ابتدا تخصیص خدمات او را در بخش متخصصان بررسی کنید.
+          </p>
+        )}
 
         <div className="grid sm:grid-cols-2 gap-4">
           <Select
             label="پرسنل"
-            value={staffName}
-            onChange={(e) => setStaffName(e.target.value)}
-            options={staff.map((s) => ({ value: s.name, label: s.name }))}
+            value={staffId}
+            onChange={(event) => {
+              const nextStaffId = event.target.value;
+              const nextStaff = staff.find((member) => member.id === nextStaffId);
+              const nextServices = getWalkInServicesForStaff(services, nextStaff);
+              const nextService = nextServices.find((service) => service.id === serviceId) ?? nextServices[0];
+              setStaffId(nextStaffId);
+              if (nextService?.id !== serviceId) {
+                setServiceId(nextService?.id ?? '');
+                setPrice(nextService ? String(nextService.price) : '');
+              }
+            }}
+            options={staff.map((member) => ({ value: member.id, label: member.name }))}
           />
           <Input
             label="مبلغ (تومان)"
