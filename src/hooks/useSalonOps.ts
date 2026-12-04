@@ -127,10 +127,38 @@ interface ErrorEnvelope {
   message?: string;
 }
 
+function mapAppointmentRow(a: Record<string, any>, salonId: string): SalonAppointment {
+  return {
+    id: String(a.id || ''),
+    trackingCode: String(a.tracking_code || a.trackingCode || ''),
+    salonId: String(a.salon_id || a.salonId || salonId),
+    salonName: '',
+    serviceId: String(a.service_id || a.serviceId || ''),
+    staffId: String(a.staff_id || a.staffId || ''),
+    serviceName: String(a.serviceName || a.service_name || a.service_id || a.serviceId || ''),
+    serviceCategory: '',
+    staffName: String(a.staffName || a.staff_name || a.staff_id || a.staffId || ''),
+    clientName: String(a.client_name || a.clientName || ''),
+    clientPhone: String(a.client_phone || a.clientPhone || ''),
+    date: String(a.booking_date_greg || a.booking_date || a.date || ''),
+    time: String(a.booking_time || a.time || ''),
+    price: Number(a.price ?? 0),
+    paymentMethod: 'in_person',
+    createdAt: String(a.created_at || a.createdAt || ''),
+    status: a.status,
+    endTime: a.end_time ?? a.endTime ?? null,
+    paymentStatus: a.payment_status ?? a.paymentStatus,
+    notes: a.notes ?? undefined,
+  };
+}
+
 export function useSalonOps(salonId: string, enabled: boolean) {
   const [profile, setProfile] = useState<SalonProfile | null>(null);
   const [appointments, setAppointments] = useState<SalonAppointment[]>([]);
   const [appointmentsTotal, setAppointmentsTotal] = useState(0);
+  const [calendarAppointments, setCalendarAppointments] = useState<SalonAppointment[]>([]);
+  const [calendarLoading, setCalendarLoading] = useState(false);
+  const [calendarError, setCalendarError] = useState('');
   const [services, setServices] = useState<SalonServiceItem[]>([]);
   const [staff, setStaff] = useState<SalonStaffItem[]>([]);
   const [workingHours, setWorkingHours] = useState<SalonWorkingHour[]>([]);
@@ -142,6 +170,8 @@ export function useSalonOps(salonId: string, enabled: boolean) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const mounted = useRef(true);
+  const calendarRange = useRef<{ from: string; to: string } | null>(null);
+  const calendarRequestSequence = useRef(0);
 
   useEffect(() => {
     mounted.current = true;
@@ -253,25 +283,9 @@ export function useSalonOps(salonId: string, enabled: boolean) {
         const data = await api.get<ListEnvelope<unknown> & { appointments: Record<string, any>[] }>(
           `/api/salon/${salonId}/appointments?${qs.toString()}`
         );
-        const mapped: SalonAppointment[] = (data.appointments || []).map((a) => ({
-          id: a.id,
-          trackingCode: a.tracking_code,
-          salonId: a.salon_id,
-          salonName: '',
-          serviceName: a.service_id,
-          serviceCategory: '',
-          staffName: a.staff_id,
-          clientName: a.client_name,
-          clientPhone: a.client_phone,
-          date: a.booking_date,
-          time: a.booking_time,
-          price: typeof a.price === 'string' ? parseInt(a.price, 10) : a.price,
-          paymentMethod: a.payment_method || 'in_person',
-          createdAt: a.created_at,
-          status: a.status,
-          endTime: a.end_time,
-          notes: a.notes,
-        }));
+        const mapped: SalonAppointment[] = (data.appointments || []).map((appointment) =>
+          mapAppointmentRow(appointment, salonId)
+        );
         if (mounted.current) {
           setAppointments(mapped);
           setAppointmentsTotal(data.total ?? mapped.length);
@@ -284,6 +298,66 @@ export function useSalonOps(salonId: string, enabled: boolean) {
     },
     [salonId, enabled]
   );
+
+  /** Loads every page for the requested week without replacing the dashboard's today/upcoming list. */
+  const loadCalendarAppointments = useCallback(
+    async (from: string, to: string): Promise<void> => {
+      calendarRange.current = { from, to };
+      const requestSequence = ++calendarRequestSequence.current;
+      if (!salonId || !enabled) {
+        setCalendarAppointments([]);
+        setCalendarError('');
+        setCalendarLoading(false);
+        return;
+      }
+
+      setCalendarLoading(true);
+      setCalendarError('');
+      try {
+        const items: SalonAppointment[] = [];
+        const pageSize = 200;
+        let offset = 0;
+        let total = Number.POSITIVE_INFINITY;
+
+        do {
+          const qs = new URLSearchParams({
+            from,
+            to,
+            limit: String(pageSize),
+            offset: String(offset),
+          });
+          const data = await api.get<ListEnvelope<unknown> & { appointments: Record<string, any>[] }>(
+            `/api/salon/${salonId}/appointments?${qs.toString()}`
+          );
+          const page = data.appointments || [];
+          items.push(...page.map((appointment) => mapAppointmentRow(appointment, salonId)));
+          total = Number(data.total ?? (offset + page.length));
+          offset += page.length;
+
+          if (requestSequence !== calendarRequestSequence.current || page.length === 0 || offset >= total) break;
+        } while (offset < total);
+
+        if (requestSequence === calendarRequestSequence.current && mounted.current) {
+          setCalendarAppointments(items);
+        }
+      } catch (err) {
+        if (requestSequence === calendarRequestSequence.current && mounted.current) {
+          setCalendarAppointments([]);
+          setCalendarError(safeError(err, 'خطا در دریافت نوبت‌های تقویم.'));
+        }
+      } finally {
+        if (requestSequence === calendarRequestSequence.current && mounted.current) {
+          setCalendarLoading(false);
+        }
+      }
+    },
+    [salonId, enabled]
+  );
+
+  const refreshCalendarAppointments = useCallback(async (): Promise<void> => {
+    const range = calendarRange.current;
+    if (range) await loadCalendarAppointments(range.from, range.to);
+  }, [loadCalendarAppointments]);
 
   /** Dashboard overview — server-derived statistics only. */
   const loadStats = useCallback(async () => {
@@ -392,14 +466,14 @@ export function useSalonOps(salonId: string, enabled: boolean) {
           status,
           reason: reason || (status === 'cancelled' ? 'لغو توسط پرسنل سالن' : 'بروزرسانی توسط پرسنل سالن'),
         });
-        await loadStats();
+        await Promise.all([loadStats(), refreshCalendarAppointments()]);
         return true;
       } catch (err) {
         setError(safeError(err, 'خطا در تغییر وضعیت نوبت.'));
         return false;
       }
     },
-    [salonId, loadAppointments, loadStats]
+    [salonId, loadStats, refreshCalendarAppointments]
   );
 
   const rescheduleAppointment = useCallback(
@@ -417,28 +491,28 @@ export function useSalonOps(salonId: string, enabled: boolean) {
           staffId: newStaffId,
           ...(notes !== undefined ? { notes } : {}),
         });
-        await loadStats();
+        await Promise.all([loadStats(), refreshCalendarAppointments()]);
         return true;
       } catch (err) {
         setError(safeError(err, 'خطا در جابجایی نوبت.'));
         return false;
       }
     },
-    [salonId, loadStats]
+    [salonId, loadStats, refreshCalendarAppointments]
   );
 
   const updateAppointmentNotes = useCallback(
     async (appointmentId: string, notes: string): Promise<boolean> => {
       try {
         await api.patch(`/api/salon/${salonId}/appointments/${appointmentId}/notes`, { notes });
-        await loadStats();
+        await Promise.all([loadStats(), refreshCalendarAppointments()]);
         return true;
       } catch (err) {
         setError(safeError(err, 'خطا در ذخیره یادداشت نوبت.'));
         return false;
       }
     },
-    [salonId, loadStats]
+    [salonId, loadStats, refreshCalendarAppointments]
   );
 
   const createManualBooking = useCallback(
@@ -453,7 +527,7 @@ export function useSalonOps(salonId: string, enabled: boolean) {
     }): Promise<{ ok: boolean; trackingCode?: string; code?: string; message?: string }> => {
       try {
         const data = await api.post<{ trackingCode: string }>(`/api/salon/${salonId}/appointments`, v);
-        await Promise.all([loadStats(), loadCustomers()]);
+        await Promise.all([loadStats(), loadCustomers(), refreshCalendarAppointments()]);
         return { ok: true, trackingCode: data.trackingCode };
       } catch (err) {
         if (err instanceof ApiError) {
@@ -462,7 +536,7 @@ export function useSalonOps(salonId: string, enabled: boolean) {
         return { ok: false, message: 'خطای ارتباط با سرور.' };
       }
     },
-    [salonId, loadAppointments, loadStats, loadCustomers]
+    [salonId, loadStats, loadCustomers, refreshCalendarAppointments]
   );
 
   const saveService = useCallback(
@@ -623,6 +697,9 @@ export function useSalonOps(salonId: string, enabled: boolean) {
     profile,
     appointments,
     appointmentsTotal,
+    calendarAppointments,
+    calendarLoading,
+    calendarError,
     services,
     staff,
     workingHours,
