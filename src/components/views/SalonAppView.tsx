@@ -19,7 +19,7 @@ import { WalkInSheet, WalkInValues } from '../salon/WalkInSheet';
 import { BookingDetailSheet, BookingChanges } from '../salon/BookingDetailSheet';
 import { SubscriptionSheet } from '../salon/SubscriptionSheet';
 import { GatewayId, PlanId } from '../salon/plans';
-import { useSalonOps } from '../../hooks/useSalonOps';
+import { useSalonOps, type ScheduleExceptionInput } from '../../hooks/useSalonOps';
 import { api, ApiError } from '../../api/client';
 import { getSalonPublicUrl } from '../../utils/salonUrl';
 import { copyTextToClipboard } from '../../utils/clipboard';
@@ -442,6 +442,33 @@ export const SalonAppView: React.FC = () => {
     return saved;
   };
 
+  const handleSaveStaffHours = async (
+    staffId: string,
+    hours: Array<{ dayOfWeek: number; startTime: string; endTime: string; isClosed: boolean }>
+  ) => {
+    const saved = await ops.saveStaffHours(staffId, hours);
+    addToast(saved
+      ? { type: 'success', title: 'برنامه کاری متخصص ذخیره شد' }
+      : { type: 'error', title: 'ذخیره برنامه متخصص ناموفق بود', message: ops.error });
+    return saved;
+  };
+
+  const handleAddScheduleException = async (payload: ScheduleExceptionInput) => {
+    const saved = await ops.addException(payload);
+    addToast(saved
+      ? { type: 'success', title: 'استثنای تقویم ثبت شد' }
+      : { type: 'error', title: 'ثبت استثنای تقویم ناموفق بود', message: ops.error });
+    return saved;
+  };
+
+  const handleDeleteScheduleException = async (exceptionId: string) => {
+    const saved = await ops.deleteException(exceptionId);
+    addToast(saved
+      ? { type: 'success', title: 'استثنای تقویم حذف شد' }
+      : { type: 'error', title: 'حذف استثنای تقویم ناموفق بود', message: ops.error });
+    return saved;
+  };
+
   const loadBillingAvailability = useCallback(async () => {
     if (isDemoMode || !salonId) return;
     setBillingLoading(true);
@@ -637,7 +664,13 @@ export const SalonAppView: React.FC = () => {
           onChangeSalon={setCurrentSalonSlug}
           onOpenSuperAdmin={() => setPersona('super_admin')}
           workingHours={ops.workingHours}
+          staffHours={ops.staffHours}
+          exceptions={ops.exceptions}
+          staff={ops.staff}
           onSaveWorkingHours={handleSaveWorkingHours}
+          onSaveStaffHours={handleSaveStaffHours}
+          onAddException={handleAddScheduleException}
+          onDeleteException={handleDeleteScheduleException}
         />
       )}
 

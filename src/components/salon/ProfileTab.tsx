@@ -6,7 +6,9 @@ import { Switch } from '../ui/Switch';
 import { PageTitle } from './PageTitle';
 import { SettingsSection } from './SettingsSection';
 import { PLANS, PlanId } from './plans';
-import type { SalonWorkingHour } from '../../hooks/useSalonOps';
+import type { SalonException, SalonWorkingHour, ScheduleExceptionInput, StaffWorkingHours } from '../../hooks/useSalonOps';
+import type { SalonStaffItem } from '../../mock/salonDirectoryData';
+import { ScheduleManagementSection } from './ScheduleManagementSection';
 
 interface WorkingHourDraft {
   dayOfWeek: number;
@@ -55,7 +57,13 @@ interface ProfileTabProps {
   onChangeSalon: (slug: string) => void;
   onOpenSuperAdmin: () => void;
   workingHours: SalonWorkingHour[];
+  staffHours: StaffWorkingHours[];
+  exceptions: SalonException[];
+  staff: SalonStaffItem[];
   onSaveWorkingHours: (hours: WorkingHourDraft[]) => Promise<boolean>;
+  onSaveStaffHours: (staffId: string, hours: WorkingHourDraft[]) => Promise<boolean>;
+  onAddException: (payload: ScheduleExceptionInput) => Promise<boolean>;
+  onDeleteException: (exceptionId: string) => Promise<boolean>;
 }
 
 const SettingRow: React.FC<{
@@ -88,7 +96,13 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   onChangeSalon,
   onOpenSuperAdmin,
   workingHours,
+  staffHours,
+  exceptions,
+  staff,
   onSaveWorkingHours,
+  onSaveStaffHours,
+  onAddException,
+  onDeleteException,
 }) => {
   const plan = salon.plan ? PLANS[salon.plan as PlanId] : undefined;
   const [hoursDraft, setHoursDraft] = useState<WorkingHourDraft[]>(() => createWorkingHourDraft(workingHours));
@@ -203,6 +217,15 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
               </Button>
             </div>
           </SettingsSection>
+          <ScheduleManagementSection
+            staff={staff}
+            workingHours={workingHours}
+            staffHours={staffHours}
+            exceptions={exceptions}
+            onSaveStaffHours={onSaveStaffHours}
+            onAddException={onAddException}
+            onDeleteException={onDeleteException}
+          />
         )}
 
         <SettingsSection title="نوبت‌دهی">

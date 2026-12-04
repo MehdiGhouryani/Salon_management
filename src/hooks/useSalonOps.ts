@@ -67,6 +67,23 @@ export interface SalonException {
   is_available: boolean;
 }
 
+export interface StaffWorkingHours {
+  staffId: string;
+  staffName: string;
+  hours: SalonWorkingHour[];
+}
+
+export interface ScheduleExceptionInput {
+  staffId?: string | null;
+  startDate: string;
+  endDate: string;
+  startTime?: string | null;
+  endTime?: string | null;
+  reason: string;
+  exceptionType: 'holiday' | 'sick_leave' | 'personal' | 'special_hours' | 'emergency';
+  isAvailable: false;
+}
+
 export interface SalonCustomer {
   id: string;
   fullName: string;
@@ -117,7 +134,7 @@ export function useSalonOps(salonId: string, enabled: boolean) {
   const [services, setServices] = useState<SalonServiceItem[]>([]);
   const [staff, setStaff] = useState<SalonStaffItem[]>([]);
   const [workingHours, setWorkingHours] = useState<SalonWorkingHour[]>([]);
-  const [staffHours, setStaffHours] = useState<Array<{ staffId: string; staffName: string; hours: SalonWorkingHour[] }>>([]);
+  const [staffHours, setStaffHours] = useState<StaffWorkingHours[]>([]);
   const [exceptions, setExceptions] = useState<SalonException[]>([]);
   const [customers, setCustomers] = useState<SalonCustomer[]>([]);
   const [customersTotal, setCustomersTotal] = useState(0);
@@ -146,7 +163,7 @@ export function useSalonOps(salonId: string, enabled: boolean) {
         api.get<{ success: boolean; salon: Record<string, any> }>(`/api/salon/${salonId}/profile`),
         api.get<{ success: boolean; services: Record<string, any>[] }>(`/api/salon/${salonId}/services?includeInactive=true`),
         api.get<{ success: boolean; staff: Record<string, any>[] }>(`/api/salon/${salonId}/staff?includeInactive=true`),
-        api.get<{ success: boolean; workingHours: SalonWorkingHour[]; staffHours: Array<{ staffId: string; staffName: string; hours: SalonWorkingHour[] }>; exceptions: SalonException[] }>(
+        api.get<{ success: boolean; workingHours: SalonWorkingHour[]; staffHours: StaffWorkingHours[]; exceptions: SalonException[] }>(
           `/api/salon/${salonId}/working-hours`
         ),
       ]);
@@ -558,13 +575,7 @@ export function useSalonOps(salonId: string, enabled: boolean) {
   );
 
   const addException = useCallback(
-    async (payload: {
-      startDate: string;
-      endDate: string;
-      reason: string;
-      exceptionType: string;
-      isAvailable: boolean;
-    }): Promise<boolean> => {
+    async (payload: ScheduleExceptionInput): Promise<boolean> => {
       try {
         await api.post(`/api/salon/${salonId}/exceptions`, payload);
         await loadCore();
