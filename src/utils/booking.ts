@@ -9,12 +9,12 @@ export function timeToMinutes(value: string): number {
 }
 
 export function isValid24HourTime(value: string): boolean {
-  return /^([01]\\d|2[0-3]):[0-5]\\d$/.test(toLatinDigits(value));
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(toLatinDigits(value));
 }
 
 /** Validates a real Gregorian YYYY-MM-DD date, optionally not earlier than a minimum. */
 export function isValidIsoDateOnOrAfter(value: string, minimumDate?: string): boolean {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const [year, month, day] = value.split('-').map(Number);
   const parsed = new Date(Date.UTC(year, month - 1, day));
   const isRealDate = parsed.getUTCFullYear() === year &&
