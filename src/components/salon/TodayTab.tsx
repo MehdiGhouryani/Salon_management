@@ -309,13 +309,13 @@ export const TodayTab: React.FC<TodayTabProps> = ({
         )}
       </div>
 
-      {loading && (
+      {view === 'list' && loading && (
         <div className="mb-4 flex items-center gap-2 text-sm text-[var(--text-secondary)]">
           <span className="w-4 h-4 border-2 border-[var(--brand-primary)] border-t-transparent rounded-full animate-spin" />
           در حال دریافت نوبت‌ها از سرور…
         </div>
       )}
-      {error && (
+      {view === 'list' && error && (
         <div className="mb-4 flex items-center justify-between gap-3 p-3 rounded-xl border border-[var(--status-error)] bg-rose-500/5">
           <p className="text-sm text-[var(--status-error)]">{error}</p>
           {onRetry && (
@@ -329,6 +329,7 @@ export const TodayTab: React.FC<TodayTabProps> = ({
           )}
         </div>
       )}
+      {view === 'list' && (
       <div className="grid grid-cols-2 sm:grid-cols-3 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] overflow-hidden">
         <Figure
           lead
@@ -349,6 +350,7 @@ export const TodayTab: React.FC<TodayTabProps> = ({
           className="border-t sm:border-t-0 border-s border-[var(--border-subtle)]"
         />
       </div>
+      )}
 
       {view === 'list' && bookings.length > 0 && (
         <div className="mt-6 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3">
