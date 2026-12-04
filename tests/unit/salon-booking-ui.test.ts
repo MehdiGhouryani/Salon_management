@@ -44,6 +44,7 @@ function renderBookingDetail(status: CustomerBooking['status']): string {
       onApprove: vi.fn(),
       onSettle: vi.fn(),
       onCancel: vi.fn(),
+      onMarkNoShow: vi.fn(),
       onSave: vi.fn().mockResolvedValue(true),
       onSms: vi.fn(),
       smsEnabled: false,
@@ -58,6 +59,7 @@ describe('salon booking status UI', () => {
     expect(html).toContain('در انتظار تأیید');
     expect(html).toContain('تأیید نوبت');
     expect(html).toContain('لغو نوبت');
+    expect(html).toContain('ثبت عدم مراجعه');
     expect(html).not.toContain('تکمیل خدمت و ثبت تسویه حضوری');
   });
 
@@ -67,6 +69,7 @@ describe('salon booking status UI', () => {
     expect(html).toContain('مراجعه نکرد');
     expect(html).not.toContain('تأیید نوبت');
     expect(html).not.toContain('لغو نوبت');
+    expect(html).not.toContain('ثبت عدم مراجعه');
     expect(html).not.toContain('تکمیل خدمت و ثبت تسویه حضوری');
   });
 

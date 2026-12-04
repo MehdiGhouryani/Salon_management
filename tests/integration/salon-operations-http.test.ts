@@ -881,6 +881,56 @@ describe('Status transitions & manual booking (Phase 10, integration)', () => {
     expect(finalData.appointment.booking_time).toBe('12:30');
   });
 
+  it('requires and persists a real cancellation reason, and supports manager no-show registration', async () => {
+    const date = shiftIsoDate(STATUS_BOOKING_DATE, 21);
+    const cancelled = await bookingService.createBooking({
+      salonId: 'sal-101', serviceId: 'srv-101', staffId: 'stf-101',
+      bookingDate: date, bookingTime: '10:00',
+      clientName: 'تست دلیل لغو', clientPhone: '09362000131',
+      ipAddress: '127.0.0.1', userAgent: 'status-reason-test',
+    });
+
+    const missingReason = await fetch(`${baseUrl}/api/salon/sal-101/appointments/${cancelled.appointment.id}/status`, {
+      method: 'PATCH', headers: authHeaders(ownerToken),
+      body: JSON.stringify({ status: 'cancelled' }),
+    });
+    expect(missingReason.status).toBe(400);
+    expect((await missingReason.json()).error).toBe('CANCELLATION_REASON_REQUIRED');
+
+    const reason = 'مشتری به دلیل تغییر برنامه درخواست لغو داد';
+    const cancelResponse = await fetch(`${baseUrl}/api/salon/sal-101/appointments/${cancelled.appointment.id}/status`, {
+      method: 'PATCH', headers: authHeaders(ownerToken),
+      body: JSON.stringify({ status: 'cancelled', reason }),
+    });
+    expect(cancelResponse.status).toBe(200);
+    expect((await cancelResponse.json()).appointment.cancellation_reason).toBe(reason);
+
+    const noShowDate = shiftIsoDate(STATUS_BOOKING_DATE, 28);
+    const noShow = await bookingService.createBooking({
+      salonId: 'sal-101', serviceId: 'srv-101', staffId: 'stf-101',
+      bookingDate: noShowDate, bookingTime: '12:00',
+      clientName: 'تست عدم مراجعه', clientPhone: '09362000132',
+      ipAddress: '127.0.0.1', userAgent: 'status-no-show-test',
+    });
+    const noShowResponse = await fetch(`${baseUrl}/api/salon/sal-101/appointments/${noShow.appointment.id}/status`, {
+      method: 'PATCH', headers: authHeaders(ownerToken),
+      body: JSON.stringify({ status: 'no_show', reason: 'مشتری در زمان نوبت مراجعه نکرد.' }),
+    });
+    expect(noShowResponse.status).toBe(200);
+    expect((await noShowResponse.json()).appointment.status).toBe('no_show');
+
+    const [cancelledList, noShowList] = await Promise.all([
+      fetch(`${baseUrl}/api/salon/sal-101/appointments?from=${date}&to=${date}`, { headers: authHeaders(ownerToken) }),
+      fetch(`${baseUrl}/api/salon/sal-101/appointments?from=${noShowDate}&to=${noShowDate}`, { headers: authHeaders(ownerToken) }),
+    ]);
+    expect(cancelledList.status).toBe(200);
+    expect(noShowList.status).toBe(200);
+    const cancelledRows = (await cancelledList.json()).appointments as Array<Record<string, any>>;
+    const noShowRows = (await noShowList.json()).appointments as Array<Record<string, any>>;
+    expect(cancelledRows.find((row) => row.id === cancelled.appointment.id)?.cancellation_reason).toBe(reason);
+    expect(noShowRows.find((row) => row.id === noShow.appointment.id)?.status).toBe('no_show');
+  });
+
   it('invalid transition: completed appointment cannot become cancelled (409)', async () => {
     const created = await bookingService.createBooking({
       salonId: 'sal-101', serviceId: 'srv-101', staffId: 'stf-101',
