@@ -422,7 +422,7 @@ export const BookingDetailSheet: React.FC<BookingDetailSheetProps> = ({
         {booking.status === 'cancelled' && booking.cancellationReason && (
           <Fact label="دلیل لغو">{booking.cancellationReason}</Fact>
         )}
-        {!editable && booking.notes && <Fact label="یادداشت">{booking.notes}</Fact>
+        {!editable && booking.notes && <Fact label="یادداشت">{booking.notes}</Fact>}
       </dl>
 
       {editable && (
