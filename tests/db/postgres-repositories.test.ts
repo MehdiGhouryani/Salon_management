@@ -254,6 +254,52 @@ describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL repositories — migrations & per
     );
     expect(hist.rows[0]?.new_status).toBe('cancelled');
   });
+
+  it('allows only one concurrent terminal status transition for an appointment', async () => {
+    const appointmentId = 't3-appt-status-race';
+    await db.appointmentRepository.create({
+      id: appointmentId,
+      trackingCode: 'T3-STAT-RACE',
+      salonId: db.fixtures.salonId,
+      serviceId: db.fixtures.serviceId,
+      staffId: db.fixtures.staffId,
+      clientName: 'تست رقابت تغییر وضعیت',
+      clientPhone: '09370000117',
+      bookingDate: '2035-01-15',
+      bookingTime: '06:00',
+      endTime: '07:00',
+      price: 250000,
+      status: 'confirmed',
+      isDemo: false,
+    });
+
+    const outcomes = await Promise.allSettled([
+      db.appointmentRepository.updateStatus(appointmentId, 'completed', 'پرسنل اول', 'تسویه'),
+      db.appointmentRepository.updateStatus(appointmentId, 'cancelled', 'پرسنل دوم', 'لغو هم‌زمان'),
+    ]);
+    const fulfilledCount = outcomes.filter((outcome) => outcome.status === 'fulfilled').length;
+    const failure = outcomes.find((outcome) => outcome.status === 'rejected');
+
+    expect(fulfilledCount).toBe(1);
+    expect(failure?.status).toBe('rejected');
+    if (failure?.status === 'rejected') {
+      expect(failure.reason).toMatchObject({
+        statusCode: 409,
+        code: 'INVALID_STATUS_TRANSITION',
+      });
+    }
+
+    const finalAppointment = await db.appointmentRepository.findById(appointmentId);
+    expect(['completed', 'cancelled']).toContain(finalAppointment?.status);
+
+    const history = await db.raw.query(
+      'SELECT old_status, new_status FROM appointment_status_history WHERE appointment_id = $1',
+      [appointmentId]
+    );
+    expect(history.rows).toHaveLength(1);
+    expect(history.rows[0].old_status).toBe('confirmed');
+    expect(history.rows[0].new_status).toBe(finalAppointment?.status);
+  });
 });
 
 describe.skipIf(!DB_TESTS_ENABLED)('PostgreSQL schema integrity & canonical dates (Phase 06)', () => {

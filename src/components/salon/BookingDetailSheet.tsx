@@ -121,6 +121,11 @@ export const BookingDetailSheet: React.FC<BookingDetailSheetProps> = ({
   const [notes, setNotes] = useState('');
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [statusAction, setStatusAction] = useState<'approve' | 'settle' | 'cancel' | null>(null);
+  const statusActionRef = React.useRef<{
+    bookingId: string;
+    action: 'approve' | 'settle' | 'cancel';
+  } | null>(null);
   const [availability, setAvailability] = useState<BookingAvailability | null>(null);
   const [availabilityLoading, setAvailabilityLoading] = useState(false);
   const [availabilityError, setAvailabilityError] = useState('');
@@ -140,6 +145,11 @@ export const BookingDetailSheet: React.FC<BookingDetailSheetProps> = ({
     setAvailability(null);
     setAvailabilityError('');
   }, [booking?.id, booking?.date, booking?.time, booking?.staffId, booking?.notes, currentStaffId]);
+
+  useEffect(() => {
+    statusActionRef.current = null;
+    setStatusAction(null);
+  }, [booking?.id]);
 
   useEffect(() => {
     if (!booking || booking.status !== 'confirmed' || !onLoadAvailability) {
@@ -226,6 +236,25 @@ export const BookingDetailSheet: React.FC<BookingDetailSheetProps> = ({
     }
   };
 
+  const runStatusAction = async (
+    action: 'approve' | 'settle' | 'cancel',
+    handler: (target: CustomerBooking) => void | Promise<void>
+  ) => {
+    if (!booking || statusActionRef.current) return;
+    const target = booking;
+    statusActionRef.current = { bookingId: target.id, action };
+    setStatusAction(action);
+    try {
+      await handler(target);
+    } finally {
+      const activeAction = statusActionRef.current;
+      if (activeAction?.bookingId === target.id && activeAction.action === action) {
+        statusActionRef.current = null;
+        setStatusAction(null);
+      }
+    }
+  };
+
   return (
     <Sheet
       isOpen
@@ -245,11 +274,25 @@ export const BookingDetailSheet: React.FC<BookingDetailSheetProps> = ({
         editable || awaitingApproval ? (
           <div className="space-y-3">
             {awaitingApproval ? (
-              <Button size="lg" className="w-full" variant="success" onClick={() => onApprove(booking)}>
+              <Button
+                size="lg"
+                className="w-full"
+                variant="success"
+                onClick={() => void runStatusAction('approve', onApprove)}
+                isLoading={statusAction === 'approve'}
+                disabled={statusAction !== null}
+              >
                 تأیید نوبت
               </Button>
             ) : (
-              <Button size="lg" className="w-full" variant="success" onClick={() => onSettle(booking)}>
+              <Button
+                size="lg"
+                className="w-full"
+                variant="success"
+                onClick={() => void runStatusAction('settle', onSettle)}
+                isLoading={statusAction === 'settle'}
+                disabled={statusAction !== null}
+              >
                 تکمیل خدمت و ثبت تسویه حضوری
               </Button>
             )}
@@ -259,10 +302,21 @@ export const BookingDetailSheet: React.FC<BookingDetailSheetProps> = ({
                   نوبت «{booking.clientName}» ساعت {booking.time} لغو شود؟
                 </p>
                 <div className="mt-3 flex gap-2">
-                  <Button variant="outline" size="sm" onClick={() => setConfirmCancel(false)}>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setConfirmCancel(false)}
+                    disabled={statusAction !== null}
+                  >
                     بازگشت
                   </Button>
-                  <Button variant="danger" size="sm" onClick={() => onCancel(booking)}>
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    onClick={() => void runStatusAction('cancel', onCancel)}
+                    isLoading={statusAction === 'cancel'}
+                    disabled={statusAction !== null}
+                  >
                     لغو نوبت
                   </Button>
                 </div>
@@ -271,7 +325,8 @@ export const BookingDetailSheet: React.FC<BookingDetailSheetProps> = ({
               <button
                 type="button"
                 onClick={() => setConfirmCancel(true)}
-                className="w-full h-10 text-sm text-[var(--status-error)] hover:underline cursor-pointer"
+                disabled={statusAction !== null}
+                className="w-full h-10 text-sm text-[var(--status-error)] hover:underline cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
               >
                 لغو نوبت
               </button>

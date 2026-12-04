@@ -46,6 +46,18 @@ export const APPOINTMENT_STATUS_TRANSITIONS: Record<AppointmentStatus, Appointme
   no_show: [],
 };
 
+function createInvalidStatusTransitionError(
+  currentStatus: AppointmentStatus,
+  newStatus: AppointmentStatus
+): Error & { statusCode: number; code: string } {
+  const error = new Error(
+    'تغییر وضعیت از «' + currentStatus + '» به «' + newStatus + '» مجاز نیست.'
+  ) as Error & { statusCode?: number; code?: string };
+  error.statusCode = 409;
+  error.code = 'INVALID_STATUS_TRANSITION';
+  return error as Error & { statusCode: number; code: string };
+}
+
 export interface CreateAppointmentDto {
   id: string;
   trackingCode: string;
@@ -652,12 +664,7 @@ export const appointmentRepository = {
       if (!existing) return null;
       // Phase 09: enforce the status transition map (terminal states are final).
       if (!APPOINTMENT_STATUS_TRANSITIONS[existing.status]?.includes(newStatus)) {
-        const err = new Error(
-          `تغییر وضعیت از «${existing.status}» به «${newStatus}» مجاز نیست.`
-        ) as Error & { statusCode?: number; code?: string };
-        err.statusCode = 409;
-        err.code = 'INVALID_STATUS_TRANSITION';
-        throw err;
+        throw createInvalidStatusTransitionError(existing.status, newStatus);
       }
       existing.status = newStatus;
       if (newStatus === 'completed' && existing.payment_status === 'pending') existing.payment_status = 'paid_in_person';
@@ -673,12 +680,7 @@ export const appointmentRepository = {
 
     // Phase 09: enforce the status transition map (terminal states are final).
     if (!APPOINTMENT_STATUS_TRANSITIONS[current.status]?.includes(newStatus)) {
-      const err = new Error(
-        `تغییر وضعیت از «${current.status}» به «${newStatus}» مجاز نیست.`
-      ) as Error & { statusCode?: number; code?: string };
-      err.statusCode = 409;
-      err.code = 'INVALID_STATUS_TRANSITION';
-      throw err;
+      throw createInvalidStatusTransitionError(current.status, newStatus);
     }
 
     // Transactional mutation (Phase 06): the status change and its history
@@ -698,11 +700,28 @@ export const appointmentRepository = {
              END,
              cancellation_reason = CASE WHEN $4 = 'cancelled' THEN $2 ELSE cancellation_reason END,
              updated_at = NOW()
-         WHERE id = $3
+         WHERE id = $3 AND status = $5
          RETURNING *`,
-        [newStatus, reason || null, id, newStatus],
+        [newStatus, reason || null, id, newStatus, current.status],
         txClient
       );
+
+      const updated = res.rows[0];
+      if (!updated) {
+        const latest = await this.findById(id, txClient);
+        if (!latest) {
+          const error = new Error('نوبت مورد نظر یافت نشد.') as Error & {
+            statusCode?: number;
+            code?: string;
+          };
+          error.statusCode = 404;
+          error.code = 'APPOINTMENT_NOT_FOUND';
+          throw error;
+        }
+        // Another request changed the row after our initial read. The
+        // compare-and-set UPDATE prevents overwriting that newer state.
+        throw createInvalidStatusTransitionError(latest.status, newStatus);
+      }
 
       // Record status transition in audit history
       await query(
