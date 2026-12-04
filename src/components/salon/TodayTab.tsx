@@ -54,6 +54,7 @@ interface TodayTabProps {
   exceptions?: SalonException[];
   staff?: SalonStaffItem[];
   onLoadCalendarRange?: (from: string, to: string) => void | Promise<void>;
+  onCreateBooking?: (date: string, time: string, staffId?: string) => void;
 }
 
 const Figure: React.FC<{
@@ -171,6 +172,7 @@ export const TodayTab: React.FC<TodayTabProps> = ({
   exceptions = [],
   staff = [],
   onLoadCalendarRange,
+  onCreateBooking,
 }) => {
   const [filter, setFilter] = useState<Filter>('all');
   const [search, setSearch] = useState('');
@@ -487,6 +489,7 @@ export const TodayTab: React.FC<TodayTabProps> = ({
             ? () => { void onLoadCalendarRange(week.startDate, week.endDate); }
             : undefined}
           onOpenBooking={onOpenBooking}
+          onCreateBooking={onCreateBooking}
         />
       )}
     </div>
