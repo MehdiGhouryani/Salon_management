@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { CustomerBooking } from '../../src/types/admin';
 import type { SalonException, SalonWorkingHour, StaffWorkingHours, SalonAppointment } from '../../src/hooks/useSalonOps';
 import type { SalonStaffItem } from '../../src/mock/salonDirectoryData';
-import { isValid24HourTime, isValidIsoDateOnOrAfter } from '../../src/utils/booking';
+import { isValid24HourTime, isValidIsoDateOnOrAfter, normalizeBookingDate } from '../../src/utils/booking';
 import {
   addSalonCalendarDays,
   formatSalonCalendarDay,
@@ -53,6 +53,16 @@ const appointment: SalonAppointment = {
   createdAt: '2026-12-01T10:00:00.000Z',
   status: 'confirmed',
 };
+
+describe('booking API date normalization', () => {
+  it('normalizes PostgreSQL DATE values returned as ISO timestamps', () => {
+    expect(normalizeBookingDate('2026-12-05')).toBe('2026-12-05');
+    expect(normalizeBookingDate('2026-12-05T00:00:00.000Z')).toBe('2026-12-05');
+    expect(normalizeBookingDate('2026-12-05T00:00:00+03:30')).toBe('2026-12-05');
+    expect(normalizeBookingDate(null)).toBe('');
+    expect(normalizeBookingDate('legacy-date')).toBe('legacy-date');
+  });
+});
 
 describe('salon weekly calendar date rules', () => {
   it('starts the calendar week on Saturday and ends it on Friday', () => {
